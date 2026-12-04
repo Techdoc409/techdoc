@@ -236,6 +236,7 @@ textarea.in{min-height:110px;resize:vertical}
 <p style="font-size:14px" id="dTip">Give this ticket number at drop-off. Bring only the accessories you listed, and have your password or PIN ready.</p>
 <div class="shipbox" id="dShip" hidden style="text-align:left;margin:10px 0"></div>
 <a class="btn next" id="dTrack" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px" href="#">Track my repair</a>
+<button type="button" class="btn back" id="dShare" style="width:100%;margin-top:10px">Share my tracking link</button>
 <button type="button" class="btn back" id="again" style="margin-top:10px">Check in another console</button>
 </section>
 </main>
@@ -432,7 +433,15 @@ function finish(r){
   $('dTip').textContent = sh ? 'Put a note with this ticket number inside the box. Send only the accessories you listed.' : 'Give this ticket number at drop-off. Bring only the accessories you listed, and have your password or PIN ready.';
   $('dShip').hidden = !sh;
   if (sh) { const to = r.shipTo || shipTo(); $('dShip').innerHTML = to ? '<b>Ship it to</b><address>' + esc(to) + '</address>' : "<b>Ship it to</b>We'll text you our shipping address shortly."; }
-  $('dTrack').href = (r.trackUrl || TRACK) + '?t=' + encodeURIComponent(r.ticket);
+  const link = (r.trackUrl || TRACK) + '?t=' + encodeURIComponent(r.ticket);
+  $('dTrack').href = link;
+  try { localStorage.setItem('td_track', JSON.stringify({ t: r.ticket, p: $('phone').value })); } catch (e) {}
+  $('dShare').textContent = navigator.share ? 'Share my tracking link' : 'Copy my tracking link';
+  $('dShare').onclick = () => {
+    const text = 'Track my Tech Doc repair (' + r.ticket + ')';
+    if (navigator.share) navigator.share({ title: 'Tech Doc repair ' + r.ticket, text: text, url: link }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text + ': ' + link).then(() => { $('dShare').textContent = 'Link copied'; }, () => {});
+  };
   $('dShop').textContent = [data.shop.name, data.shop.address, data.shop.phone].filter(Boolean).join(' · ');
   $('done').classList.add('show');
   window.scrollTo({ top: 0 });
