@@ -39,27 +39,38 @@ button,input,select,textarea{font:inherit;color:inherit}
 <div id="login"><img src="../icon-192.png?v=2" alt=""><h2>Tech Doc <i>LLC</i> schedule</h2><div id="gbtn"></div><p id="loginMsg">Sign in with your Google account.</p></div>
 <script>
 (function(){
-  var API = "https://script.google.com/macros/s/AKfycbxHSBWC3_2iQefVZtfjyvzrEMbxFUIlYrS4ANr1qdkQ9wWWFIfkvqa0AHmCkqruh63TZA/exec", CID = "624511391105-e1tfp890foeehunkua9bj7fn7k7ukroa.apps.googleusercontent.com", KEY = "td_sched_token";
-  function getTok(){ try{ var t = JSON.parse(localStorage.getItem(KEY) || "null"); if (t && t.exp*1000 > Date.now() + 60000) return t.v; }catch(e){} return ""; }
-  function setTok(v){ try{ var p = JSON.parse(atob(v.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))); localStorage.setItem(KEY, JSON.stringify({v:v, exp:p.exp})); }catch(e){} }
+  var API = "https://script.google.com/macros/s/AKfycbxHSBWC3_2iQefVZtfjyvzrEMbxFUIlYrS4ANr1qdkQ9wWWFIfkvqa0AHmCkqruh63TZA/exec", CID = "624511391105-e1tfp890foeehunkua9bj7fn7k7ukroa.apps.googleusercontent.com", KEY = "td_sched_session";
+  function getTok(){ try{ return localStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
+  function setTok(v){ try{ localStorage.setItem(KEY, v); }catch(e){} }
   var queue = [];
   function showLogin(msg){ document.getElementById("login").classList.add("on"); if (msg) document.getElementById("loginMsg").textContent = msg; try{ google.accounts.id.prompt(); }catch(e){} }
+  function post(body){ return fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(body)}).then(function(r){ return r.json(); }); }
   function call(fn, args, ok, fail){
     var tok = getTok();
     if (!tok){ queue.push([fn,args,ok,fail]); showLogin(); return; }
-    fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({fn:fn, args:args, token:tok})})
-      .then(function(r){ return r.json(); })
+    post({fn:fn, args:args, session:tok})
       .then(function(d){
         if (d.error){
           if (/sign in|sign-in|not authorized/i.test(d.error)){
             try{ localStorage.removeItem(KEY); }catch(e){}
-            if (/not authorized/i.test(d.error)){ showLogin("That Google account isn't on the schedule list. Sign in with an approved account."); queue.push([fn,args,ok,fail]); return; }
-            queue.push([fn,args,ok,fail]); showLogin(); return;
+            queue.push([fn,args,ok,fail]);
+            showLogin(/not authorized/i.test(d.error) ? "That Google account isn't on the schedule list. Sign in with an approved account." : "Sign in with your Google account.");
+            return;
           }
           fail && fail(new Error(d.error));
         } else ok && ok(d.result);
       })
       .catch(function(e){ fail && fail(new Error("Network error. Check your connection.")); });
+  }
+  function signedIn(cred){
+    document.getElementById("loginMsg").textContent = "Signing in\u2026";
+    post({fn:"login", token:cred}).then(function(d){
+      if (d.error || !d.result || !d.result.session){ showLogin(/not authorized/i.test(d.error || "") ? "That Google account isn't on the schedule list. Sign in with an approved account." : (d.error || "Sign-in failed. Try again.")); return; }
+      setTok(d.result.session);
+      document.getElementById("login").classList.remove("on");
+      var q = queue; queue = [];
+      q.forEach(function(c){ call(c[0], c[1], c[2], c[3]); });
+    }).catch(function(){ showLogin("Network error. Try again."); });
   }
   function chain(){
     var s = null, f = null;
@@ -72,12 +83,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   window.gs = { get run(){ return chain(); } };
   window.onGoogleLibraryLoad = function(){
     google.accounts.id.initialize({ client_id: CID, auto_select: true, cancel_on_tap_outside: false, use_fedcm_for_prompt: true,
-      callback: function(resp){
-        setTok(resp.credential);
-        document.getElementById("login").classList.remove("on");
-        var q = queue; queue = [];
-        q.forEach(function(c){ call(c[0], c[1], c[2], c[3]); });
-      }});
+      callback: function(resp){ signedIn(resp.credential); }});
     google.accounts.id.renderButton(document.getElementById("gbtn"), {theme:"filled_black", size:"large", shape:"pill", text:"signin_with"});
     if (document.getElementById("login").classList.contains("on")) google.accounts.id.prompt();
   };
