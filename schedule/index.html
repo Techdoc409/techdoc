@@ -189,6 +189,21 @@ textarea.in{min-height:80px;resize:vertical}
 <div class="pb" id="pb"></div>
 <div class="save"><button id="save">Save changes</button></div>
 </div></div>
+<style>
+.sw{position:relative;overflow:hidden;border-radius:14px;margin-bottom:8px;background:#c62127}
+.sw .card{position:relative;margin:0;transition:transform .2s ease;touch-action:pan-y}
+.sw .del{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:#c62127;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.cfm{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.cfm[hidden]{display:none}
+.cbox{background:var(--card);color:var(--ink);border-radius:16px;padding:20px 18px;max-width:340px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.cbox h3{font-size:20px;margin:0 0 8px}
+.cbox p{margin:0 0 16px;color:var(--mute);font-size:15px}
+.cacts{display:flex;gap:10px}
+.cacts button{flex:1;min-height:48px;border-radius:12px;font-weight:700;font-size:16px;cursor:pointer}
+.cdel{border:0;background:#c62127;color:#fff}
+.cdel:disabled{opacity:.6}
+</style>
+<div class="cfm" id="cfm" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP"><h3 id="cfmT">Delete ticket?</h3><p id="cfmP"></p><div class="cacts"><button type="button" class="nb" id="cfmNo">Cancel</button><button type="button" class="cdel" id="cfmYes">Delete</button></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -241,7 +256,7 @@ function load(){
 
 function card(r){
   const closed = CLOSED.includes(r.Status);
-  return `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button>`;
+  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button></div>`;
 }
 
 function render(){
@@ -322,6 +337,7 @@ ${field('Tracking #', 'Return tracking')}
 <div class="g2">${field('Date in', 'Date in', 'date')}${field('Est. ready', 'Est. ready', 'date')}${field('Tech initials', 'Tech initials')}${field('Received by', 'Received by')}${field('Est. diagnosis fee $', 'Est. diagnosis fee $')}${field('Quoted to customer $', 'Quoted to customer $')}</div>
 <label class="fl">Customer copy given?</label>${radios('cc', ['Yes','No'], r['Customer copy given'])}
 <label class="fl">Staff notes<textarea class="in" data-k="Staff notes">${esc(r['Staff notes'])}</textarea></label></div>
+${canEdit ? `<button type="button" class="nb" id="delT" style="width:100%;color:#c62127;margin:0 0 12px">Delete ticket</button>` : ''}
 <div class="box"><h3>Reschedule drop-off</h3><div class="g2">${field('Date', 'Drop-off date', 'date')}<label class="fl">Time<select class="in" data-k="Time">${slots.map(s => `<option value="${esc(s)}"${s === r.Time ? ' selected' : ''}>${esc(fmtTime(s))}</option>`).join('')}</select></label></div></div>`;
   if (!canEdit) $('pb').querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = true; });
   document.querySelector('.save').style.display = canEdit ? '' : 'none';
@@ -347,6 +363,7 @@ function toast(m){ const t = $('toast'); t.textContent = m; t.style.display = 'b
 function close(){ $('sheet').classList.remove('open'); cur = null; }
 $('close').addEventListener('click', close);
 $('pb').addEventListener('click', e => {
+  if (e.target.id === 'delT') return askDelete(cur.Ticket);
   if (e.target.id === 'full') {
     const q = $('pb').querySelector('[data-k="Quoted to customer $"]').value;
     if (!num(q)) return toast('Enter the quote first');
@@ -357,7 +374,52 @@ $('pb').addEventListener('click', e => {
   if (e.target.id === 'cpl') navigator.clipboard.writeText(PAY_URL + encodeURIComponent(cur.Ticket)).then(() => toast('Pay link copied'), () => toast('Copy not allowed here'));
 });
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') close(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur) close(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('cfm').hidden) { $('cfm').hidden = true; closeSwipes(); } else if (cur) close(); });
+
+/* swipe left on a ticket to reveal Delete */
+let sw = null, sx = 0, sy = 0, sdx = 0, moving = false;
+const closeSwipes = keep => document.querySelectorAll('.sw .card.open').forEach(c => { if (c !== keep) { c.classList.remove('open'); c.style.transform = ''; } });
+$('view').addEventListener('touchstart', e => {
+  const c = e.target.closest('.sw .card'); if (!c || !canEdit) return;
+  closeSwipes(c); sw = c; sx = e.touches[0].clientX; sy = e.touches[0].clientY; sdx = 0; moving = false; c.style.transition = 'none';
+}, { passive: true });
+$('view').addEventListener('touchmove', e => {
+  if (!sw) return;
+  const x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
+  if (!moving) { if (Math.abs(x) > 10 && Math.abs(x) > Math.abs(y)) moving = true; else { if (Math.abs(y) > 10) { sw.style.transition = ''; sw = null; } return; } }
+  sdx = Math.max(-120, Math.min(0, (sw.classList.contains('open') ? -88 : 0) + x));
+  sw.style.transform = 'translateX(' + sdx + 'px)';
+}, { passive: true });
+$('view').addEventListener('touchend', () => {
+  if (!sw) return;
+  const c = sw; sw = null; c.style.transition = '';
+  if (!moving) return;
+  const open = sdx < -44;
+  c.classList.toggle('open', open); c.style.transform = open ? 'translateX(-88px)' : '';
+  c.dataset.swiped = '1'; setTimeout(() => { delete c.dataset.swiped; }, 350);
+});
+$('view').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) { e.stopPropagation(); return askDelete(d.dataset.del); }
+  const c = e.target.closest('.sw .card');
+  if (c && (c.dataset.swiped || c.classList.contains('open'))) { e.stopPropagation(); if (!c.dataset.swiped) { c.classList.remove('open'); c.style.transform = ''; } }
+}, true);
+
+function askDelete(t){
+  const r = rows.find(x => x.Ticket === t); if (!r || !canEdit) return;
+  $('cfmP').textContent = t + ' · ' + r.Name + ' · ' + r.System + '. It will be removed from the schedule. A copy is kept on the "Deleted" tab of your Bookings sheet.';
+  $('cfm').hidden = false; $('cfmYes').onclick = () => doDelete(t); $('cfmNo').focus();
+}
+$('cfmNo').addEventListener('click', () => { $('cfm').hidden = true; closeSwipes(); });
+$('cfm').addEventListener('click', e => { if (e.target.id === 'cfm') { $('cfm').hidden = true; closeSwipes(); } });
+function doDelete(t){
+  const b = $('cfmYes'); b.disabled = true; b.textContent = 'Deleting\u2026';
+  const reset = () => { b.disabled = false; b.textContent = 'Delete'; $('cfm').hidden = true; };
+  const ok = () => { reset(); rows = rows.filter(x => x.Ticket !== t); if (cur && cur.Ticket === t) close(); render(); toast('Ticket ' + t + ' deleted'); };
+  const fail = e => { reset(); closeSwipes(); toast('Not deleted: ' + (e && e.message || 'error')); };
+  if (live) gs.run.withSuccessHandler(ok).withFailureHandler(fail).deleteBooking(t);
+  else setTimeout(ok, 300);
+}
 
 $('save').addEventListener('click', () => {
   const ch = collect();
