@@ -141,6 +141,7 @@ textarea.in{min-height:110px;resize:vertical}
 <div class="month" id="month"></div>
 <div class="days" id="days" role="group" aria-label="Choose a date"></div>
 <div class="slots" id="slots" role="group" aria-label="Choose a time"></div>
+<div id="customWrap" hidden><label class="f" for="customTime">Need a different time?</label><select class="in" id="customTime"></select></div>
 </div>
 <div id="shipPart" hidden>
 <div class="shipbox"><b>Ship it to</b><address id="shipTo"></address>
@@ -347,6 +348,13 @@ function renderSlots(){
   const day = data.days.find(d => d.date === pick.date);
   $('month').textContent = fmtDay(pick.date);
   $('slots').innerHTML = day.slots.map(s => `<button type="button" class="slot" data-t="${esc(s.time)}" ${s.left ? '' : 'disabled'} aria-pressed="${s.time === pick.time}" aria-label="${esc(fmtTime(s.time))}${s.left ? '' : ', full'}">${esc(fmtTime(s.time))}</button>`).join('');
+  renderCustom(day);
+}
+
+function renderCustom(day){
+  const ex = (day && day.extra || []).filter(s => s.left > 0);
+  $('customWrap').hidden = !ex.length;
+  $('customTime').innerHTML = '<option value="">Pick another time\u2026</option>' + ex.map(s => `<option value="${esc(s.time)}"${s.time === pick.time ? ' selected' : ''}>${esc(fmtTime(s.time))}</option>`).join('');
 }
 
 $('days').addEventListener('click', e => {
@@ -358,6 +366,7 @@ $('days').addEventListener('click', e => {
 $('slots').addEventListener('click', e => {
   const b = e.target.closest('.slot'); if (!b || b.disabled) return;
   pick.time = b.dataset.t;
+  $('customTime').value = '';
   for (const x of $('slots').children) x.setAttribute('aria-pressed', x === b);
   showErr('');
 });
@@ -368,6 +377,12 @@ $('phIn').addEventListener('change', async e => {
   renderPics();
 });
 $('phs').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; pics.splice(+b.dataset.rm, 1); renderPics(); });
+
+$('customTime').addEventListener('change', e => {
+  pick.time = e.target.value;
+  for (const x of $('slots').children) x.setAttribute('aria-pressed', 'false');
+  showErr('');
+});
 
 const val = n => (document.querySelector(`input[name="${n}"]:checked`) || {}).value || '';
 const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
