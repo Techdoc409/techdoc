@@ -94,6 +94,17 @@ textarea.in{min-height:110px;resize:vertical}
 <div class="chips" id="issues"></div>
 <label class="f" for="details">Describe the problem <em>(optional)</em></label>
 <textarea class="in" id="details" maxlength="1500" placeholder="When did it start? Was it dropped, moved or near liquid? Anything you've already tried?"></textarea>
+<style>
+.phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin:0 0 8px}
+.phs div{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+.phs img{width:100%;height:100%;object-fit:cover;display:block}
+.phs button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:17px;line-height:1;cursor:pointer}
+.addp{display:flex;align-items:center;justify-content:center;min-height:48px;border:1.5px dashed var(--line);border-radius:12px;font-weight:600;cursor:pointer;color:var(--acc)}
+</style>
+<label class="f">Photos <em>(optional, up to 5)</em></label>
+<p class="note" style="margin:0 0 8px">Show us the damage, the port, or the error on screen.</p>
+<div class="phs" id="phs"></div>
+<label class="addp" id="addp"><input type="file" id="phIn" accept="image/*" multiple hidden>+ Add photos</label>
 </section>
 
 <style>
@@ -267,7 +278,25 @@ const STEPS = 5;
 const TRACK = 'https://techdoc409.github.io/techdoc/track.html';
 const shipping = () => val('method') === 'ship';
 
-let step = 1, data = null, pick = { date:'', time:'' };
+let step = 1, data = null, pick = { date:'', time:'' }, pics = [];
+
+function shrink(file){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+function renderPics(){
+  document.getElementById('phs').innerHTML = pics.map((d, i) => `<div><img src="${d}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i + 1}">\u00d7</button></div>`).join('');
+  document.getElementById('addp').style.display = pics.length >= 5 ? 'none' : '';
+}
 
 const chips = (list, name, type) => list.map(d => `<label class="chip"><input type="${type}" name="${name}" value="${esc(d)}"><span>${esc(d)}</span></label>`).join('');
 $('systems').innerHTML = chips(SYSTEMS, 'system', 'radio');
@@ -333,6 +362,13 @@ $('slots').addEventListener('click', e => {
   showErr('');
 });
 
+$('phIn').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) { if (pics.length >= 5) break; try { pics.push(await shrink(f)); } catch (er) { showErr('One photo couldn\'t be added. Try a different one.'); } }
+  renderPics();
+});
+$('phs').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; pics.splice(+b.dataset.rm, 1); renderPics(); });
+
 const val = n => (document.querySelector(`input[name="${n}"]:checked`) || {}).value || '';
 const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
 function showErr(m){ $('err').textContent = m; }
@@ -383,6 +419,7 @@ function renderSum(){
     ['Console', val('system') + (m ? ' — ' + m : '') + (s ? ' · S/N ' + s : '')],
     ['Leaving', left.join(', ') || 'Console only'],
     ['Issues', all('issue').join(', ')],
+    ['Photos', pics.length ? pics.length + ' attached' : 'None'],
     shipping() ? ['Shipping', 'You ship it to us · we return it to ' + retAddr()] : ['Drop-off', pick.date && pick.time ? fmtDay(pick.date) + ', ' + fmtTime(pick.time) : ''],
     ['Contact', $('name').value.trim() + ' · ' + $('phone').value.trim() + ' · ' + val('contact')]
   ];
@@ -411,6 +448,7 @@ $('f').addEventListener('submit', e => {
     system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
     issues:all('issue'), details:$('details').value, agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
     date:pick.date, time:pick.time,
+    photos: pics,
     method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value
   };
   const btn = $('next'); btn.disabled = true; btn.textContent = 'Booking…';
@@ -448,7 +486,7 @@ function finish(r){
 }
 
 $('again').addEventListener('click', () => {
-  $('f').reset(); pick = { date:'', time:'' }; setMethod();
+  $('f').reset(); pick = { date:'', time:'' }; pics = []; renderPics(); setMethod();
   $('done').classList.remove('show'); $('f').style.display = '';
   load(); go(1);
 });
