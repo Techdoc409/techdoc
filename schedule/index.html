@@ -197,10 +197,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = true;
 const SHOP = ['Checked in','Diagnosing','Waiting on approval','Waiting on parts','In repair','Ready for pickup'];
-const CLOSED = ['Picked up','Estimate declined','Cancelled','No-show'];
+const CLOSED = ['Picked up','Shipped back','Estimate declined','Cancelled','No-show'];
 const COND = ['Clean / good','Scratches / scuffs','Dents / cracks','Port damage visible','Possible liquid','Prior repair / opened','Missing screws / parts','Data loss risk disclosed'];
 const SLOTS = ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00'];
 const PAY_URL = 'https://techdoc409.github.io/techdoc/pay.html?t=';
+const TRACK_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';
+const isShip = r => r['How arriving'] === 'Ship in' || r.Time === 'Mail-in';
+const trackMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Check on your ' + r.System + ' repair (' + r.Ticket + ') anytime: ' + TRACK_URL + encodeURIComponent(r.Ticket);
+const shipMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', your ' + r.System + ' (' + r.Ticket + ') is on its way back' + (r['Return carrier'] ? ' via ' + r['Return carrier'] : '') + '. Tracking: ' + (r['Return tracking'] || '') + '. Details: ' + TRACK_URL + encodeURIComponent(r.Ticket);
 const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.]/g, '')); return isNaN(n) ? 0 : n; };
 const isPaid = r => num(r['Paid $']) > 0 && num(r['Paid $']) >= num(r['Quoted to customer $']);
 const payMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Your ' + r.System + ' (' + r.Ticket + ') is ready. Total: $' + num(r['Quoted to customer $']).toFixed(2) + '. Pay here: ' + PAY_URL + encodeURIComponent(r.Ticket);
@@ -237,7 +241,7 @@ function load(){
 
 function card(r){
   const closed = CLOSED.includes(r.Status);
-  return `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button>`;
+  return `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button>`;
 }
 
 function render(){
@@ -300,9 +304,15 @@ function open(t){
   $('pt').textContent = r.Ticket + ' · ' + r.Name;
   $('pb').innerHTML = `
 <div class="box"><h3>Customer</h3>${kv('Phone', r.Phone)}${kv('Email', r.Email)}${kv('Prefers', r['Preferred contact'])}${kv('Notify ready', r['Notify when ready'])}
-<div class="acts"><a href="tel:${esc(tel)}" target="_top">Call</a><a href="sms:${esc(tel)}" target="_top">Text</a>${r.Email ? `<a href="mailto:${esc(r.Email)}" target="_top">Email</a>` : ''}</div></div>
-<div class="box"><h3>Console</h3>${kv('Drop-off', fmtDay(r['Drop-off date'], { weekday:'long', month:'short', day:'numeric' }) + ', ' + fmtTime(r.Time))}${kv('System', r.System)}${kv('Model / color', r['Model / color'])}${kv('Serial #', r['Serial #'])}${kv('Left with it', [r['Left with unit'], r['Other items']].filter(Boolean).join(', ') || 'Console only')}${kv('Issues', r['Reported issues'])}${kv('Description', r['Customer description'])}${kv('Signed', r['Agreed to terms (signed as)'] ? r['Agreed to terms (signed as)'] + ' · ' + r['Signed at'] : '')}</div>
+${kv('Return to', r['Return address'])}
+<div class="acts"><a href="tel:${esc(tel)}" target="_top">Call</a><a href="sms:${esc(tel)}" target="_top">Text</a>${r.Email ? `<a href="mailto:${esc(r.Email)}" target="_top">Email</a>` : ''}<a href="sms:${esc(tel)}?&body=${esc(encodeURIComponent(trackMsg(r)))}" target="_top">Text status link</a></div></div>
+<div class="box"><h3>Console</h3>${isShip(r) ? kv('Arriving', 'Shipping in (booked ' + fmtDay(r['Drop-off date']) + ')') : kv('Drop-off', fmtDay(r['Drop-off date'], { weekday:'long', month:'short', day:'numeric' }) + ', ' + fmtTime(r.Time))}${kv('System', r.System)}${kv('Model / color', r['Model / color'])}${kv('Serial #', r['Serial #'])}${kv('Left with it', [r['Left with unit'], r['Other items']].filter(Boolean).join(', ') || 'Console only')}${kv('Issues', r['Reported issues'])}${kv('Description', r['Customer description'])}${kv('Signed', r['Agreed to terms (signed as)'] ? r['Agreed to terms (signed as)'] + ' · ' + r['Signed at'] : '')}</div>
 <div class="box"><h3>Status</h3>${radios('st', statuses, r.Status)}</div>
+${isShip(r) ? `<div class="box"><h3>Return shipping</h3>${kv('Ship to', r['Return address'] || 'No address given')}
+<label class="fl">Carrier</label>${radios('rc', ['USPS','UPS','FedEx','Other'], r['Return carrier'])}
+${field('Tracking #', 'Return tracking')}
+<div class="acts">${r['Return tracking'] ? `<a href="sms:${esc(tel)}?&body=${esc(encodeURIComponent(shipMsg(r)))}" target="_top">Text tracking to customer</a>` : ''}</div>
+<p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Save the tracking #, set status to Shipped back, then text it to them.</p></div>` : ''}
 <div class="box"><h3>Payment</h3>${kv('Quoted', r['Quoted to customer $'] ? '$' + num(r['Quoted to customer $']).toFixed(2) : 'Not set yet (fill in Quoted to customer $ below)')}
 <div class="g2">${field('Paid $', 'Paid $')}${field('Paid on', 'Paid on', 'date')}</div>
 <label class="fl">Paid via</label>${radios('pv', ['Cash App','Venmo','PayPal','Cash','Card','Other'], r['Paid via'])}
@@ -325,6 +335,7 @@ function collect(){
   document.querySelectorAll('#pb [data-k]').forEach(el => { f[el.dataset.k] = el.value.trim(); });
   const v = n => (document.querySelector(`#pb input[name="${n}"]:checked`) || {}).value || '';
   f.Status = v('st'); f['Photos taken'] = v('ph'); f['Customer copy given'] = v('cc'); f['Paid via'] = v('pv');
+  if (cur && isShip(cur)) f['Return carrier'] = v('rc');
   f['Condition at check-in'] = [...document.querySelectorAll('#pb input[name="cond"]:checked')].map(i => i.value).join(', ');
   if (f.Status !== 'Booked' && f.Status !== cur.Status && f.Status === 'Checked in' && !f['Date in']) f['Date in'] = today;
   const changed = {};
