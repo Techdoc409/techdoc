@@ -229,7 +229,7 @@ const live = true;
 const SHOP = ['Checked in','Diagnosing','Waiting on approval','Waiting on parts','In repair','Ready for pickup'];
 const CLOSED = ['Picked up','Shipped back','Estimate declined','Cancelled','No-show'];
 const COND = ['Clean / good','Scratches / scuffs','Dents / cracks','Port damage visible','Possible liquid','Prior repair / opened','Missing screws / parts','Data loss risk disclosed'];
-const SLOTS = ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00'];
+const SLOTS = (() => { const a = []; for (let m = 9 * 60; m <= 19 * 60; m += 15) a.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return a; })();
 const PAY_URL = 'https://techdoc409.github.io/techdoc/pay.html?t=';
 const TRACK_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';
 const isShip = r => r['How arriving'] === 'Ship in' || r.Time === 'Mail-in';
