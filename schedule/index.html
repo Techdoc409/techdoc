@@ -35,19 +35,22 @@ button,input,select,textarea{font:inherit;color:inherit}
 #login img{width:110px;height:110px;border-radius:18px}
 #login h2{font-size:24px}#login h2 i{color:#ff4d55;font-style:normal}
 #loginMsg{color:#c9c9cf;max-width:320px;font-size:15px}
+.gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;text-decoration:none;font-weight:600;font-size:17px;padding:14px 22px;border-radius:999px;min-height:52px}
 </style>
-<div id="login"><img src="../icon-192.png?v=2" alt=""><h2>Tech Doc <i>LLC</i> schedule</h2><div id="gbtn"></div><p id="loginMsg">Sign in with your Google account.</p></div>
+<div id="login"><img src="../icon-192.png?v=2" alt=""><h2>Tech Doc <i>LLC</i> schedule</h2><a id="gbtn" class="gbtn" href="#"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.8 6.5-9.5 6.5-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.2c-.4-1.3-.7-2.7-.7-4.2s.3-2.9.7-4.2v-5.7H4.5C3 17.1 2 20.5 2 24s1 6.9 2.5 9.9l7.3-5.7z"/><path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14.1l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>Sign in with Google</a><p id="loginMsg">Sign in with your Google account.</p></div>
 <script>
 (function(){
   var API = "https://script.google.com/macros/s/AKfycbxHSBWC3_2iQefVZtfjyvzrEMbxFUIlYrS4ANr1qdkQ9wWWFIfkvqa0AHmCkqruh63TZA/exec", CID = "624511391105-e1tfp890foeehunkua9bj7fn7k7ukroa.apps.googleusercontent.com", KEY = "td_sched_session";
+  var RURI = "https://techdoc409.github.io/techdoc/schedule/";
   function getTok(){ try{ return localStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
   function setTok(v){ try{ localStorage.setItem(KEY, v); }catch(e){} }
-  var queue = [];
-  function showLogin(msg){ document.getElementById("login").classList.add("on"); if (msg) document.getElementById("loginMsg").textContent = msg; try{ google.accounts.id.prompt(); }catch(e){} }
+  var queue = [], pending = false;
+  function msg(t){ document.getElementById("loginMsg").textContent = t; }
+  function showLogin(t){ document.getElementById("login").classList.add("on"); if (t) msg(t); }
   function post(body){ return fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(body)}).then(function(r){ return r.json(); }); }
   function call(fn, args, ok, fail){
     var tok = getTok();
-    if (!tok){ queue.push([fn,args,ok,fail]); showLogin(); return; }
+    if (!tok){ queue.push([fn,args,ok,fail]); if (!pending) showLogin(); return; }
     post({fn:fn, args:args, session:tok})
       .then(function(d){
         if (d.error){
@@ -63,14 +66,29 @@ button,input,select,textarea{font:inherit;color:inherit}
       .catch(function(e){ fail && fail(new Error("Network error. Check your connection.")); });
   }
   function signedIn(cred){
-    document.getElementById("loginMsg").textContent = "Signing in\u2026";
+    pending = true; showLogin("Signing in\u2026");
     post({fn:"login", token:cred}).then(function(d){
+      pending = false;
       if (d.error || !d.result || !d.result.session){ showLogin(/not authorized/i.test(d.error || "") ? "That Google account isn't on the schedule list. Sign in with an approved account." : (d.error || "Sign-in failed. Try again.")); return; }
       setTok(d.result.session);
       document.getElementById("login").classList.remove("on");
       var q = queue; queue = [];
       q.forEach(function(c){ call(c[0], c[1], c[2], c[3]); });
-    }).catch(function(){ showLogin("Network error. Try again."); });
+    }).catch(function(){ pending = false; showLogin("Network error. Try again."); });
+  }
+  document.getElementById("gbtn").addEventListener("click", function(e){
+    e.preventDefault();
+    var n = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try{ localStorage.setItem("td_nonce", n); }catch(err){}
+    msg("Opening Google\u2026");
+    location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({client_id:CID, redirect_uri:RURI, response_type:"id_token", scope:"openid email", nonce:n, state:n, prompt:"select_account"}).toString();
+  });
+  var h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("id_token") || h.get("error")){
+    var n = ""; try{ n = localStorage.getItem("td_nonce") || ""; localStorage.removeItem("td_nonce"); }catch(e){}
+    history.replaceState(null, "", location.pathname);
+    if (h.get("id_token") && h.get("state") && h.get("state") === n) signedIn(h.get("id_token"));
+    else showLogin("Sign-in didn't finish. Tap the button to try again.");
   }
   function chain(){
     var s = null, f = null;
@@ -81,15 +99,8 @@ button,input,select,textarea{font:inherit;color:inherit}
     }});
   }
   window.gs = { get run(){ return chain(); } };
-  window.onGoogleLibraryLoad = function(){
-    google.accounts.id.initialize({ client_id: CID, auto_select: true, cancel_on_tap_outside: false, use_fedcm_for_prompt: true,
-      callback: function(resp){ signedIn(resp.credential); }});
-    google.accounts.id.renderButton(document.getElementById("gbtn"), {theme:"filled_black", size:"large", shape:"pill", text:"signin_with"});
-    if (document.getElementById("login").classList.contains("on")) google.accounts.id.prompt();
-  };
 })();
 </script>
-<script src="https://accounts.google.com/gsi/client" async></script>
 
 <style>
 .top{background:#080808;color:#fff;border-bottom:4px solid #c62127;position:sticky;top:0;z-index:3}
