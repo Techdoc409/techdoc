@@ -110,11 +110,40 @@ textarea.in{min-height:110px;resize:vertical}
 .slot[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--accInk)}
 .empty{color:var(--mute);font-size:15px;padding:12px 0}
 </style>
+<style>
+.how{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 0 16px}
+.how .chip span{flex-direction:column;align-items:flex-start;gap:2px;min-height:64px}
+.how .chip span small{font-weight:400;font-size:13px;color:var(--mute)}
+.how .chip input:checked+span small{color:inherit;opacity:.85}
+.shipbox{background:var(--bg);border-radius:12px;padding:12px 14px;font-size:15px;margin:0 0 4px}
+.shipbox b{display:block;font-size:13px;color:var(--mute);font-weight:600;margin:0 0 2px}
+.shipbox address{font-style:normal;white-space:pre-line;font-weight:600}
+.shipbox ul{margin:8px 0 0;padding-left:18px;font-size:14px}
+</style>
 <section class="step" data-step="3">
-<span class="sec">Drop-off</span><h2>When can you drop it off?</h2>
+<span class="sec" id="s3tag">Drop-off</span><h2 id="s3h">How will you get it to us?</h2>
+<div class="how" role="radiogroup" aria-label="How you'll get it to us">
+<label class="chip"><input type="radio" name="method" value="drop" checked><span>Drop it off<small>Pick a day and time</small></span></label>
+<label class="chip"><input type="radio" name="method" value="ship"><span>Ship it to us<small>Mail it in, we ship it back</small></span></label>
+</div>
+<div id="dropPart">
 <div class="month" id="month"></div>
 <div class="days" id="days" role="group" aria-label="Choose a date"></div>
 <div class="slots" id="slots" role="group" aria-label="Choose a time"></div>
+</div>
+<div id="shipPart" hidden>
+<div class="shipbox"><b>Ship it to</b><address id="shipTo"></address>
+<ul><li>Pack it well, with padding on all sides.</li><li>Put a note in the box with your ticket number (you'll get it on the next screen).</li><li>Send only the accessories you listed.</li><li>Keep your shipping receipt and tracking number.</li></ul></div>
+<label class="f" for="shipStreet">Return shipping address</label>
+<input class="in" id="shipStreet" autocomplete="shipping street-address" maxlength="120" placeholder="Street address, apt / unit">
+<div class="two">
+<div><label class="f" for="shipCity">City</label><input class="in" id="shipCity" autocomplete="shipping address-level2" maxlength="60"></div>
+<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">
+<div><label class="f" for="shipState">State</label><input class="in" id="shipState" autocomplete="shipping address-level1" maxlength="30" autocapitalize="characters"></div>
+<div><label class="f" for="shipZip">ZIP</label><input class="in" id="shipZip" autocomplete="shipping postal-code" inputmode="numeric" maxlength="12"></div>
+</div>
+</div>
+</div>
 </section>
 
 <style>
@@ -161,12 +190,13 @@ textarea.in{min-height:110px;resize:vertical}
 <li>Repair is not guaranteed. HDMI ports, logic boards, and stick drift cannot always be restored. I still owe agreed diagnostic time and any parts installed at my request. Data, saves, and accounts are my responsibility; Tech Doc LLC is not liable for lost storage or account access.</li>
 <li>Parts may be new, OEM, or aftermarket. Replaced parts may be kept unless I ask for them back at drop-off. Devices not picked up within 30 days after notice that work is done or the estimate was declined may be treated as abandoned and used to recover unpaid charges.</li>
 <li>I confirm the items listed are the only accessories I will leave with the console. Tech Doc LLC will note the console's condition with me at drop-off.</li>
+<li id="shipTerm" hidden>If I ship my console, I'm responsible for packing it safely and for the shipment until it arrives. Tech Doc LLC will note and photograph its condition when it arrives and will ship it back to the address I gave.</li>
 </ul>
 <label class="ack"><input type="checkbox" id="agree"><span>I've read and agree to the repair authorization above.</span></label>
 <label class="ack"><input type="checkbox" id="adult"><span>I am 18+ and the owner or authorized agent of this device.</span></label>
 <label class="f" for="signName">Type your full name to sign</label>
 <input class="in" id="signName" autocomplete="name" maxlength="80" style="font-family:Archivo,sans-serif;font-size:18px">
-<p class="note" style="margin:8px 0 0">Have your console's password or PIN ready at drop-off. Please don't enter it here.</p>
+<p class="note" style="margin:8px 0 0" id="pinNote">Have your console's password or PIN ready at drop-off. Please don't enter it here.</p>
 </section>
 
 <p class="err" id="err" role="alert"></p>
@@ -203,11 +233,12 @@ textarea.in{min-height:110px;resize:vertical}
 <div class="stub"><small>Ticket #</small><strong id="dTicket"></strong></div>
 <p class="when" id="dWhen"></p>
 <p id="dShop"></p>
-<p style="font-size:14px">Give this ticket number at drop-off. Bring only the accessories you listed, and have your password or PIN ready.</p>
+<p style="font-size:14px" id="dTip">Give this ticket number at drop-off. Bring only the accessories you listed, and have your password or PIN ready.</p>
+<div class="shipbox" id="dShip" hidden style="text-align:left;margin:10px 0"></div>
+<a class="btn next" id="dTrack" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px" href="#">Track my repair</a>
 <button type="button" class="btn back" id="again" style="margin-top:10px">Check in another console</button>
 </section>
 </main>
-
 <script>
 {
 const API = 'https://script.google.com/macros/s/AKfycbxyoqbKOHuMpFFJe36L-oJpsm1TIsGSKSdEGqqRCS0RTQ0rkmxWmwOB0BdC7NIu7t7r/exec';
@@ -222,6 +253,7 @@ const chain = (ok, fail) => new Proxy({}, { get: (_, k) => {
 window.google = { script: { run: chain(null, null), url: { getLocation: cb => cb({ parameter: Object.fromEntries(new URLSearchParams(location.search)) }) } } };
 }
 </script>
+
 <script>
 {
 const SYSTEMS = ['PS5','PS4','Xbox Series','Xbox One','Switch','Other'];
@@ -231,6 +263,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = typeof google !== 'undefined' && google.script && google.script.run;
 const STEPS = 5;
+const TRACK = 'https://techdoc409.github.io/techdoc/track.html';
+const shipping = () => val('method') === 'ship';
 
 let step = 1, data = null, pick = { date:'', time:'' };
 
@@ -260,6 +294,7 @@ function load(){
     data = r;
     $('shopLine').textContent = 'Console repair check-in · ' + r.shop.address;
     if (pick.date && !r.days.some(d => d.date === pick.date)) pick = { date:'', time:'' };
+    setMethod();
     renderDays();
   };
   if (live) {
@@ -306,7 +341,12 @@ function check(){
   if (step === 1 && val('system') === 'Other' && !$('model').value.trim()) return 'Tell us the make and model under "Model / color".';
   if (step === 2 && !all('issue').length) return 'Check at least one issue, or "Other".';
   if (step === 2 && all('issue').includes('Other') && !$('details').value.trim()) return 'Describe the problem so we know what to look at.';
-  if (step === 3 && !pick.time) return 'Choose a drop-off time.';
+  if (step === 3 && !shipping() && !pick.time) return 'Choose a drop-off time.';
+  if (step === 3 && shipping()) {
+    if (!$('shipStreet').value.trim()) return 'Enter the street address we should ship it back to.';
+    if (!$('shipCity').value.trim() || !$('shipState').value.trim()) return 'Enter the city and state for return shipping.';
+    if ($('shipZip').value.replace(/\D/g,'').length < 5) return 'Enter a 5-digit ZIP code.';
+  }
   if (step === 4) {
     if (!$('name').value.trim()) return 'Enter your name.';
     if ($('phone').value.replace(/\D/g,'').length < 7) return 'Enter a phone number we can reach you at.';
@@ -322,6 +362,19 @@ function check(){
   return '';
 }
 
+const retAddr = () => $('shipStreet').value.trim() + ', ' + $('shipCity').value.trim() + ', ' + $('shipState').value.trim() + ' ' + $('shipZip').value.trim();
+function shipTo(){ return (data && data.shop && data.shop.shipTo) || ''; }
+function setMethod(){
+  const sh = shipping();
+  $('dropPart').hidden = sh; $('shipPart').hidden = !sh;
+  $('s3tag').textContent = sh ? 'Shipping' : 'Drop-off';
+  $('shipTo').textContent = shipTo() || "We'll text you our shipping address right after you book.";
+  $('shipTerm').hidden = !sh;
+  $('pinNote').textContent = sh ? "If we need your console's password or PIN, we'll ask you by phone. Please don't enter it here." : "Have your console's password or PIN ready at drop-off. Please don't enter it here.";
+  showErr('');
+}
+document.querySelectorAll('input[name="method"]').forEach(r => r.addEventListener('change', setMethod));
+
 function renderSum(){
   const m = $('model').value.trim(), s = $('serial').value.trim();
   const left = all('item').concat($('otherItems').value.trim() ? [$('otherItems').value.trim()] : []);
@@ -329,7 +382,7 @@ function renderSum(){
     ['Console', val('system') + (m ? ' — ' + m : '') + (s ? ' · S/N ' + s : '')],
     ['Leaving', left.join(', ') || 'Console only'],
     ['Issues', all('issue').join(', ')],
-    ['Drop-off', pick.date && pick.time ? fmtDay(pick.date) + ', ' + fmtTime(pick.time) : ''],
+    shipping() ? ['Shipping', 'You ship it to us · we return it to ' + retAddr()] : ['Drop-off', pick.date && pick.time ? fmtDay(pick.date) + ', ' + fmtTime(pick.time) : ''],
     ['Contact', $('name').value.trim() + ' · ' + $('phone').value.trim() + ' · ' + val('contact')]
   ];
   $('sum').innerHTML = rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
@@ -356,7 +409,8 @@ $('f').addEventListener('submit', e => {
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
     issues:all('issue'), details:$('details').value, agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
-    date:pick.date, time:pick.time
+    date:pick.date, time:pick.time,
+    method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value
   };
   const btn = $('next'); btn.disabled = true; btn.textContent = 'Booking…';
   const ok = r => { btn.disabled = false; finish(r); };
@@ -367,24 +421,30 @@ $('f').addEventListener('submit', e => {
     showErr(msg);
   };
   if (live) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitBooking(form);
-  else setTimeout(() => ok({ ticket:'TD-1001', date:pick.date, time:pick.time }), 500);
+  else setTimeout(() => ok({ ticket:'TD-1001', date:pick.date, time:pick.time, ship:shipping() }), 500);
 });
 
 function finish(r){
   $('f').style.display = 'none';
   $('dTicket').textContent = r.ticket;
-  $('dWhen').textContent = 'Drop-off ' + fmtDay(r.date) + ' at ' + fmtTime(r.time);
+  const sh = !!r.ship;
+  $('dWhen').textContent = sh ? 'Ship your console to us' : 'Drop-off ' + fmtDay(r.date) + ' at ' + fmtTime(r.time);
+  $('dTip').textContent = sh ? 'Put a note with this ticket number inside the box. Send only the accessories you listed.' : 'Give this ticket number at drop-off. Bring only the accessories you listed, and have your password or PIN ready.';
+  $('dShip').hidden = !sh;
+  if (sh) { const to = r.shipTo || shipTo(); $('dShip').innerHTML = to ? '<b>Ship it to</b><address>' + esc(to) + '</address>' : "<b>Ship it to</b>We'll text you our shipping address shortly."; }
+  $('dTrack').href = (r.trackUrl || TRACK) + '?t=' + encodeURIComponent(r.ticket);
   $('dShop').textContent = [data.shop.name, data.shop.address, data.shop.phone].filter(Boolean).join(' · ');
   $('done').classList.add('show');
   window.scrollTo({ top: 0 });
 }
 
 $('again').addEventListener('click', () => {
-  $('f').reset(); pick = { date:'', time:'' };
+  $('f').reset(); pick = { date:'', time:'' }; setMethod();
   $('done').classList.remove('show'); $('f').style.display = '';
   load(); go(1);
 });
 
+setMethod();
 go(1);
 load();
 }
