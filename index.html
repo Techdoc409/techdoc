@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tech-Doc check-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the Tech-Doc counter — quick, plain, reassuring
+   IDEA: the paper check-in sheet, filled out one section at a time on a phone
+   PICTURE: black header with the d-pad badge, red section bars like the sheet, a red ticket stub at the end
+   COLOUR and TYPE: black, Tech-Doc red, white; Archivo + Inter
+   LAYOUT: one column, progress rail, big tap targets, sticky Next button */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f4,#0e0e10);--card:light-dark(#fff,#19191c);--ink:light-dark(#111,#f1f1f3);--mute:light-dark(#5d5f66,#a0a2aa);--line:light-dark(#dedfe3,#2d2e33);--acc:light-dark(#c62127,#ff4d55);--accInk:#fff;--soft:light-dark(#fdeced,#3a1517);--err:light-dark(#b3141b,#ff8a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#080808;color:#fff;padding:18px max(5vw,16px) 58px;border-bottom:4px solid #c62127}
+.brand{display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto}
+.brand .logo{flex:none;width:64px;height:64px;border-radius:12px}
+.brand b{font-family:Archivo,sans-serif;font-size:28px;font-weight:800;line-height:1}
+.brand b span{color:#e2343b}
+.brand small{display:block;font-size:13px;opacity:.75;margin-top:3px}
+.wrap{max-width:560px;margin:-40px auto 0;padding:0 14px 120px}
+.tag{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:20px 18px 24px}
+.rail{display:flex;gap:6px;margin:0 0 16px}
+.rail i{flex:1;height:6px;border-radius:3px;background:var(--line);transition:background .3s}
+.rail i.on{background:var(--acc)}
+.sec{display:inline-block;background:var(--acc);color:#fff;font-weight:600;font-size:13px;padding:3px 10px;border-radius:6px}
+.step h2{font-size:24px;margin:8px 0 14px}
+.step{display:none}.step.show{display:block;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.note{font-size:13px;color:var(--mute);margin:-6px 0 12px}
+</style>
+<header class="top"><div class="brand">
+<img class="logo" src="data:image/jpeg;base64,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" alt="Tech-Doc logo" width="64" height="64">
+<div><b>Tech<span>–</span>Doc</b><small id="shopLine">Console repair check-in · Williston, ND</small></div>
+</div></header>
+<main class="wrap">
+<form class="tag" id="f" novalidate>
+<div class="rail" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<p id="previewNote" class="note" hidden style="margin:-6px 0 12px">Preview with sample open times. Nothing is saved.</p>
+
+<style>
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.chip{position:relative;display:block}
+.chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chip span{display:flex;align-items:center;gap:8px;min-height:48px;height:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:500;font-size:15px;line-height:1.2}
+.chip input:checked+span{border-color:var(--acc);background:var(--soft);color:var(--acc)}
+.chip input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.chip input[type=checkbox]+span::before{content:"";flex:none;width:18px;height:18px;border:1.5px solid currentColor;border-radius:5px;opacity:.6}
+.chip input[type=checkbox]:checked+span::before{opacity:1;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center/100%;border-color:var(--acc)}
+label.f{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+label.f em{font-style:normal;color:var(--mute);font-weight:400}
+.in{width:100%;min-height:48px;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+textarea.in{min-height:110px;resize:vertical}
+.in:focus{border-color:var(--acc);outline:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+@media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}
+.err{color:var(--err);font-size:14px;margin:12px 0 0}
+</style>
+<section class="step" data-step="1">
+<span class="sec">Console / device</span><h2>What are you bringing in?</h2>
+<div class="chips" id="systems"></div>
+<div class="two">
+<div><label class="f" for="model">Model / color <em>(optional)</em></label><input class="in" id="model" maxlength="80" placeholder="e.g. Slim, white" autocomplete="off"></div>
+<div><label class="f" for="serial">Serial # <em>(optional)</em></label><input class="in" id="serial" maxlength="60" autocomplete="off" autocapitalize="characters"></div>
+</div>
+<label class="f">What will you leave with it?</label>
+<div class="chips" id="items"></div>
+<label class="f" for="otherItems">Other items <em>(optional)</em></label>
+<input class="in" id="otherItems" maxlength="200" placeholder="e.g. carrying case, 2nd controller">
+</section>
+
+<section class="step" data-step="2">
+<span class="sec">Reported issue</span><h2>What's going on with it?</h2>
+<p class="note">Check all that apply.</p>
+<div class="chips" id="issues"></div>
+<label class="f" for="details">Describe the problem <em>(optional)</em></label>
+<textarea class="in" id="details" maxlength="1500" placeholder="When did it start? Was it dropped, moved or near liquid? Anything you've already tried?"></textarea>
+</section>
+
+<style>
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:0 -2px}
+.day{flex:none;scroll-snap-align:start;width:72px;min-height:78px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:6px}
+.day b{font-family:Archivo,sans-serif;font-size:24px;line-height:1}
+.day small{font-size:12px;color:var(--mute);font-weight:600}
+.day[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--accInk)}
+.day[aria-pressed=true] small{color:inherit;opacity:.85}
+.month{font-weight:600;font-size:15px;margin:0 0 8px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}
+.slot{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:600;cursor:pointer;white-space:nowrap}
+.slot:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+.slot[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:var(--accInk)}
+.empty{color:var(--mute);font-size:15px;padding:12px 0}
+</style>
+<section class="step" data-step="3">
+<span class="sec">Drop-off</span><h2>When can you drop it off?</h2>
+<div class="month" id="month"></div>
+<div class="days" id="days" role="group" aria-label="Choose a date"></div>
+<div class="slots" id="slots" role="group" aria-label="Choose a time"></div>
+</section>
+
+<style>
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg .chip{flex:1 1 80px}
+.seg .chip span{justify-content:center}
+</style>
+<section class="step" data-step="4">
+<span class="sec">Customer</span><h2>How do we reach you?</h2>
+<label class="f" for="name">Name</label>
+<input class="in" id="name" autocomplete="name" maxlength="80" required>
+<label class="f" for="phone">Phone</label>
+<input class="in" id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required>
+<label class="f" for="email">Email <em>(optional, for a confirmation)</em></label>
+<input class="in" id="email" type="email" autocomplete="email" maxlength="120">
+<label class="f">Preferred contact</label>
+<div class="seg">
+<label class="chip"><input type="radio" name="contact" value="Text" checked><span>Text</span></label>
+<label class="chip"><input type="radio" name="contact" value="Call"><span>Call</span></label>
+<label class="chip"><input type="radio" name="contact" value="Email"><span>Email</span></label>
+</div>
+<label class="f">Notify me when it's ready?</label>
+<div class="seg">
+<label class="chip"><input type="radio" name="notify" value="Yes" checked><span>Yes</span></label>
+<label class="chip"><input type="radio" name="notify" value="No"><span>No</span></label>
+</div>
+</section>
+
+<style>
+.sum{margin:0 0 16px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px}
+.sum div{display:flex;gap:10px;padding:4px 0}
+.sum dt{flex:none;width:84px;color:var(--mute)}
+.sum dd{margin:0;overflow-wrap:anywhere}
+.terms{font-size:14px;line-height:1.5;background:var(--bg);border-radius:12px;padding:12px 14px 12px 30px;margin:0 0 14px}
+.terms li{margin:0 0 8px}.terms li:last-child{margin:0}
+.ack{display:flex;gap:12px;align-items:flex-start;padding:10px 0;font-size:15px;cursor:pointer}
+.ack input{flex:none;width:24px;height:24px;margin:1px 0 0;accent-color:var(--acc)}
+</style>
+<section class="step" data-step="5">
+<span class="sec">Repair authorization</span><h2>Review and sign</h2>
+<dl class="sum" id="sum"></dl>
+<ul class="terms">
+<li>I authorize Tech-Doc (Eric Burns, Williston, ND) to inspect, diagnose, and — if I approve the estimate — repair the device listed. Estimates may change if hidden damage is found; extra work needs my approval by phone, text, or email.</li>
+<li>Repair is not guaranteed. HDMI ports, logic boards, and stick drift cannot always be restored. I still owe agreed diagnostic time and any parts installed at my request. Data, saves, and accounts are my responsibility; Tech-Doc is not liable for lost storage or account access.</li>
+<li>Parts may be new, OEM, or aftermarket. Replaced parts may be kept unless I ask for them back at drop-off. Devices not picked up within 30 days after notice that work is done or the estimate was declined may be treated as abandoned and used to recover unpaid charges.</li>
+<li>I confirm the items listed are the only accessories I will leave with the console. Tech-Doc will note the console's condition with me at drop-off.</li>
+</ul>
+<label class="ack"><input type="checkbox" id="agree"><span>I've read and agree to the repair authorization above.</span></label>
+<label class="ack"><input type="checkbox" id="adult"><span>I am 18+ and the owner or authorized agent of this device.</span></label>
+<label class="f" for="signName">Type your full name to sign</label>
+<input class="in" id="signName" autocomplete="name" maxlength="80" style="font-family:Archivo,sans-serif;font-size:18px">
+<p class="note" style="margin:8px 0 0">Have your console's password or PIN ready at drop-off. Please don't enter it here.</p>
+</section>
+
+<p class="err" id="err" role="alert"></p>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.bar .in2{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.btn{min-height:52px;border-radius:14px;border:0;padding:0 18px;font-weight:600;font-size:16px;cursor:pointer}
+.next{flex:1;background:var(--acc);color:var(--accInk)}
+.next:disabled{opacity:.6;cursor:progress}
+.back{background:var(--card);border:1.5px solid var(--line)}
+</style>
+<div class="bar"><div class="in2">
+<button type="button" class="btn back" id="back" hidden>Back</button>
+<button type="submit" class="btn next" id="next">Next</button>
+</div></div>
+</form>
+
+<style>
+.done{display:none;text-align:center}
+.done.show{display:block;animation:in .3s ease}
+.stub{position:relative;margin:8px auto 18px;max-width:300px;background:#c62127;color:#fff;border-radius:14px;padding:18px 16px 16px}
+.stub::before,.stub::after{content:"";position:absolute;top:50%;width:20px;height:20px;margin-top:-10px;border-radius:50%;background:var(--card)}
+.stub::before{left:-10px}.stub::after{right:-10px}
+.stub small{display:block;font-weight:600;font-size:13px;opacity:.85}
+.stub strong{font-family:Archivo,sans-serif;font-size:42px;line-height:1.1;display:block;white-space:nowrap}
+.done h2{font-size:28px;margin:6px 0}
+.done p{color:var(--mute);margin:6px 0}
+.done .when{color:var(--ink);font-weight:600;font-size:18px}
+</style>
+<section class="tag done" id="done" aria-live="polite">
+<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#c62127"/><path d="M17 29l7 7 15-16" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<h2>You're checked in!</h2>
+<div class="stub"><small>Ticket #</small><strong id="dTicket"></strong></div>
+<p class="when" id="dWhen"></p>
+<p id="dShop"></p>
+<p style="font-size:14px">Give this ticket number at drop-off. Bring only the accessories you listed, and have your password or PIN ready.</p>
+<button type="button" class="btn back" id="again" style="margin-top:10px">Check in another console</button>
+</section>
+</main>
+
+<script>
+{
+const API = 'https://script.google.com/macros/s/AKfycbxyoqbKOHuMpFFJe36L-oJpsm1TIsGSKSdEGqqRCS0RTQ0rkmxWmwOB0BdC7NIu7t7r/exec';
+const chain = (ok, fail) => new Proxy({}, { get: (_, k) => {
+  if (k === 'withSuccessHandler') return f => chain(f, fail);
+  if (k === 'withFailureHandler') return f => chain(ok, f);
+  return (...args) => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args }) })
+    .then(r => r.json())
+    .then(j => { if (j.error) throw new Error(j.error); if (ok) ok(j.result); })
+    .catch(e => { if (fail) fail(e); });
+} });
+window.google = { script: { run: chain(null, null), url: { getLocation: cb => cb({ parameter: Object.fromEntries(new URLSearchParams(location.search)) }) } } };
+}
+</script>
+<script>
+{
+const SYSTEMS = ['PS5','PS4','Xbox Series','Xbox One','Switch','Other'];
+const ITEMS = ['HDMI','Power cord','Controller','Stand','Game / disc'];
+const ISSUES = ['No HDMI / no picture','HDMI port damaged','Stick drift','No power / won\'t turn on','Overheating / shutdown','Disc drive issue','Logic board / no boot','Needs micro soldering','No audio','Wi-Fi / network','Other'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const live = typeof google !== 'undefined' && google.script && google.script.run;
+const STEPS = 5;
+
+let step = 1, data = null, pick = { date:'', time:'' };
+
+const chips = (list, name, type) => list.map(d => `<label class="chip"><input type="${type}" name="${name}" value="${esc(d)}"><span>${esc(d)}</span></label>`).join('');
+$('systems').innerHTML = chips(SYSTEMS, 'system', 'radio');
+$('items').innerHTML = chips(ITEMS, 'item', 'checkbox');
+$('issues').innerHTML = chips(ISSUES, 'issue', 'checkbox');
+
+const fmtTime = t => { const h = +t.slice(0,2); return ((h % 12) || 12) + ':' + t.slice(3) + (h < 12 ? ' AM' : ' PM'); };
+const toDate = iso => { const p = iso.split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+const fmtDay = iso => toDate(iso).toLocaleDateString(undefined, { weekday:'long', month:'long', day:'numeric' });
+
+function mockData(){
+  const pad = n => String(n).padStart(2,'0');
+  const days = [], now = new Date();
+  for (let i = 1; days.length < 18; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    if (d.getDay() === 0) continue;
+    const iso = d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+    days.push({ date: iso, slots: ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00'].map((t,j) => ({ time:t, left: (i*3 + j) % 5 === 0 ? 0 : 2 })) });
+  }
+  return { shop:{ name:'Tech-Doc', phone:'(409) 920-3163', email:'techdoc409@gmail.com', address:'Williston, ND' }, days };
+}
+
+function load(){
+  const done = r => {
+    data = r;
+    $('shopLine').textContent = 'Console repair check-in · ' + r.shop.address;
+    if (pick.date && !r.days.some(d => d.date === pick.date)) pick = { date:'', time:'' };
+    renderDays();
+  };
+  if (live) {
+    google.script.run.withSuccessHandler(done).withFailureHandler(() => showErr('Couldn\'t load open times. Please refresh the page.')).getAvailability();
+  } else { $('previewNote').hidden = false; done(mockData()); }
+}
+
+function renderDays(){
+  if (!data) return;
+  if (!data.days.length) { $('days').innerHTML = ''; $('month').textContent = ''; $('slots').innerHTML = '<div class="empty">No drop-off times open right now. Please call or text us.</div>'; return; }
+  if (!pick.date) pick.date = data.days[0].date;
+  $('days').innerHTML = data.days.map(d => {
+    const dt = toDate(d.date);
+    return `<button type="button" class="day" data-d="${esc(d.date)}" aria-pressed="${d.date === pick.date}"><small>${esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</small><b>${dt.getDate()}</b><small>${esc(dt.toLocaleDateString(undefined,{month:'short'}))}</small></button>`;
+  }).join('');
+  renderSlots();
+}
+
+function renderSlots(){
+  const day = data.days.find(d => d.date === pick.date);
+  $('month').textContent = fmtDay(pick.date);
+  $('slots').innerHTML = day.slots.map(s => `<button type="button" class="slot" data-t="${esc(s.time)}" ${s.left ? '' : 'disabled'} aria-pressed="${s.time === pick.time}" aria-label="${esc(fmtTime(s.time))}${s.left ? '' : ', full'}">${esc(fmtTime(s.time))}</button>`).join('');
+}
+
+$('days').addEventListener('click', e => {
+  const b = e.target.closest('.day'); if (!b) return;
+  if (b.dataset.d !== pick.date) pick = { date:b.dataset.d, time:'' };
+  for (const x of $('days').children) x.setAttribute('aria-pressed', x === b);
+  renderSlots(); showErr('');
+});
+$('slots').addEventListener('click', e => {
+  const b = e.target.closest('.slot'); if (!b || b.disabled) return;
+  pick.time = b.dataset.t;
+  for (const x of $('slots').children) x.setAttribute('aria-pressed', x === b);
+  showErr('');
+});
+
+const val = n => (document.querySelector(`input[name="${n}"]:checked`) || {}).value || '';
+const all = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(i => i.value);
+function showErr(m){ $('err').textContent = m; }
+
+function check(){
+  if (step === 1 && !val('system')) return 'Choose your console.';
+  if (step === 1 && val('system') === 'Other' && !$('model').value.trim()) return 'Tell us the make and model under "Model / color".';
+  if (step === 2 && !all('issue').length) return 'Check at least one issue, or "Other".';
+  if (step === 2 && all('issue').includes('Other') && !$('details').value.trim()) return 'Describe the problem so we know what to look at.';
+  if (step === 3 && !pick.time) return 'Choose a drop-off time.';
+  if (step === 4) {
+    if (!$('name').value.trim()) return 'Enter your name.';
+    if ($('phone').value.replace(/\D/g,'').length < 7) return 'Enter a phone number we can reach you at.';
+    const em = $('email').value.trim();
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return 'Check your email address.';
+    if (val('contact') === 'Email' && !em) return 'Add your email, or choose text or call.';
+  }
+  if (step === 5) {
+    if (!$('agree').checked) return 'Please agree to the repair authorization.';
+    if (!$('adult').checked) return 'Please confirm you are 18+ and the owner or authorized agent.';
+    if ($('signName').value.trim().length < 2) return 'Type your full name to sign.';
+  }
+  return '';
+}
+
+function renderSum(){
+  const m = $('model').value.trim(), s = $('serial').value.trim();
+  const left = all('item').concat($('otherItems').value.trim() ? [$('otherItems').value.trim()] : []);
+  const rows = [
+    ['Console', val('system') + (m ? ' — ' + m : '') + (s ? ' · S/N ' + s : '')],
+    ['Leaving', left.join(', ') || 'Console only'],
+    ['Issues', all('issue').join(', ')],
+    ['Drop-off', pick.date && pick.time ? fmtDay(pick.date) + ', ' + fmtTime(pick.time) : ''],
+    ['Contact', $('name').value.trim() + ' · ' + $('phone').value.trim() + ' · ' + val('contact')]
+  ];
+  $('sum').innerHTML = rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
+  if (!$('signName').value) $('signName').value = $('name').value.trim();
+}
+
+function go(n){
+  step = n;
+  document.querySelectorAll('.step').forEach(s => s.classList.toggle('show', +s.dataset.step === n));
+  document.querySelectorAll('.rail i').forEach((r, i) => r.classList.toggle('on', i < n));
+  $('back').hidden = n === 1;
+  $('next').textContent = n === STEPS ? 'Sign and book' : 'Next';
+  if (n === STEPS) renderSum();
+  showErr('');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('back').addEventListener('click', () => go(Math.max(1, step - 1)));
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = check(); if (m) return showErr(m);
+  if (step < STEPS) return go(step + 1);
+  const form = {
+    name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
+    system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
+    issues:all('issue'), details:$('details').value, agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
+    date:pick.date, time:pick.time
+  };
+  const btn = $('next'); btn.disabled = true; btn.textContent = 'Booking…';
+  const ok = r => { btn.disabled = false; finish(r); };
+  const fail = err => {
+    btn.disabled = false; btn.textContent = 'Sign and book';
+    const msg = (err && err.message || '').replace(/^Error:\s*/, '') || 'Something went wrong. Please try again.';
+    if (/taken/.test(msg)) { pick.time = ''; load(); go(3); }
+    showErr(msg);
+  };
+  if (live) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitBooking(form);
+  else setTimeout(() => ok({ ticket:'TD-1001', date:pick.date, time:pick.time }), 500);
+});
+
+function finish(r){
+  $('f').style.display = 'none';
+  $('dTicket').textContent = r.ticket;
+  $('dWhen').textContent = 'Drop-off ' + fmtDay(r.date) + ' at ' + fmtTime(r.time);
+  $('dShop').textContent = [data.shop.name, data.shop.address, data.shop.phone].filter(Boolean).join(' · ');
+  $('done').classList.add('show');
+  window.scrollTo({ top: 0 });
+}
+
+$('again').addEventListener('click', () => {
+  $('f').reset(); pick = { date:'', time:'' };
+  $('done').classList.remove('show'); $('f').style.display = '';
+  load(); go(1);
+});
+
+go(1);
+load();
+}
+</script>
+</body>
+</html>
