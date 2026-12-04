@@ -205,6 +205,20 @@ textarea.in{min-height:80px;resize:vertical}
 .cdel:disabled{opacity:.6}
 </style>
 <div class="cfm" id="cfm" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP"><h3 id="cfmT">Delete ticket?</h3><p id="cfmP"></p><div class="cacts"><button type="button" class="nb" id="cfmNo">Cancel</button><button type="button" class="cdel" id="cfmYes">Delete</button></div></div></div>
+<style>
+.phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.phg button{position:relative;padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1;background:var(--line);cursor:pointer}
+.phg img{width:100%;height:100%;object-fit:cover;display:block}
+.phg small{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px}
+.addph{display:flex;align-items:center;justify-content:center;margin-top:10px;width:100%;color:var(--acc)}
+.lb{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px}
+.lb[hidden]{display:none}
+.lb img{max-width:100%;max-height:78vh;border-radius:8px}
+.lb p{color:#ccc;margin:0;font-size:14px}
+.lbacts{display:flex;gap:10px}
+.lbacts button{min-height:46px;border-radius:12px;padding:0 18px;font-weight:700;cursor:pointer}
+</style>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo"><img id="lbImg" alt=""><p id="lbCap"></p><div class="lbacts"><button type="button" class="nb" id="lbClose">Close</button><button type="button" class="cdel" id="lbDel">Delete photo</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -257,7 +271,7 @@ function load(){
 
 function card(r){
   const closed = CLOSED.includes(r.Status);
-  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button></div>`;
+  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button></div>`;
 }
 
 function render(){
@@ -323,6 +337,7 @@ function open(t){
 ${kv('Return to', r['Return address'])}
 <div class="acts"><a href="tel:${esc(tel)}" target="_top">Call</a><a href="sms:${esc(tel)}" target="_top">Text</a>${r.Email ? `<a href="mailto:${esc(r.Email)}" target="_top">Email</a>` : ''}<a href="sms:${esc(tel)}?&body=${esc(encodeURIComponent(trackMsg(r)))}" target="_top">Text status link</a></div></div>
 <div class="box"><h3>Console</h3>${isShip(r) ? kv('Arriving', 'Shipping in (booked ' + fmtDay(r['Drop-off date']) + ')') : kv('Drop-off', fmtDay(r['Drop-off date'], { weekday:'long', month:'short', day:'numeric' }) + ', ' + fmtTime(r.Time))}${kv('System', r.System)}${kv('Model / color', r['Model / color'])}${kv('Serial #', r['Serial #'])}${kv('Left with it', [r['Left with unit'], r['Other items']].filter(Boolean).join(', ') || 'Console only')}${kv('Issues', r['Reported issues'])}${kv('Description', r['Customer description'])}${kv('Signed', r['Agreed to terms (signed as)'] ? r['Agreed to terms (signed as)'] + ' · ' + r['Signed at'] : '')}</div>
+<div class="box"><h3>Photos</h3><div class="phg" id="phg"><p class="msg" style="padding:4px 0;text-align:left">Loading photos\u2026</p></div>${canEdit ? '<label class="nb addph" id="addph">Add photos<input type="file" id="phIn" accept="image/*" multiple hidden></label>' : ''}</div>
 <div class="box"><h3>Status</h3>${radios('st', statuses, r.Status)}</div>
 ${isShip(r) ? `<div class="box"><h3>Return shipping</h3>${kv('Ship to', r['Return address'] || 'No address given')}
 <label class="fl">Carrier</label>${radios('rc', ['USPS','UPS','FedEx','Other'], r['Return carrier'])}
@@ -343,6 +358,7 @@ ${canEdit ? `<button type="button" class="nb" id="delT" style="width:100%;color:
   if (!canEdit) $('pb').querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = true; });
   document.querySelector('.save').style.display = canEdit ? '' : 'none';
   $('sheet').classList.add('open');
+  loadPhotos(r.Ticket);
   $('pb').parentElement.scrollTop = 0;
   $('close').focus();
 }
@@ -375,7 +391,7 @@ $('pb').addEventListener('click', e => {
   if (e.target.id === 'cpl') navigator.clipboard.writeText(PAY_URL + encodeURIComponent(cur.Ticket)).then(() => toast('Pay link copied'), () => toast('Copy not allowed here'));
 });
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') close(); });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('cfm').hidden) { $('cfm').hidden = true; closeSwipes(); } else if (cur) close(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('cfm').hidden) { $('cfm').hidden = true; closeSwipes(); } else if (!$('lb').hidden) $('lb').hidden = true; else if (cur) close(); });
 
 /* swipe left on a ticket to reveal Delete */
 let sw = null, sx = 0, sy = 0, sdx = 0, moving = false;
@@ -408,11 +424,70 @@ $('view').addEventListener('click', e => {
 
 function askDelete(t){
   const r = rows.find(x => x.Ticket === t); if (!r || !canEdit) return;
+  $('cfmT').textContent = 'Delete ticket?';
   $('cfmP').textContent = t + ' · ' + r.Name + ' · ' + r.System + '. It will be removed from the schedule. A copy is kept on the "Deleted" tab of your Bookings sheet.';
   $('cfm').hidden = false; $('cfmYes').onclick = () => doDelete(t); $('cfmNo').focus();
 }
 $('cfmNo').addEventListener('click', () => { $('cfm').hidden = true; closeSwipes(); });
 $('cfm').addEventListener('click', e => { if (e.target.id === 'cfm') { $('cfm').hidden = true; closeSwipes(); } });
+/* photos */
+let photos = [];
+function loadPhotos(t){
+  const g = () => $('phg');
+  gs.run.withSuccessHandler(list => {
+    if (!cur || cur.Ticket !== t || !g()) return;
+    photos = list || [];
+    g().innerHTML = photos.length ? photos.map((p, i) => `<button type="button" data-ph="${i}"><img src="${esc(p.data)}" alt="${esc(p.who)} photo"><small>${esc(p.who)}</small></button>`).join('') : '<p class="msg" style="padding:4px 0;text-align:left">No photos yet.</p>';
+  }).withFailureHandler(e => { if (g()) g().innerHTML = '<p class="msg" style="padding:4px 0;text-align:left">Couldn\'t load photos: ' + esc(e && e.message || 'error') + '</p>'; }).getPhotos(t);
+}
+function shrink(file){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read that photo')); };
+    img.src = url;
+  });
+}
+$('pb').addEventListener('change', async e => {
+  if (e.target.id !== 'phIn' || !cur) return;
+  const files = [...e.target.files].slice(0, 10), t = cur.Ticket; e.target.value = '';
+  if (!files.length) return;
+  const lab = $('addph'); if (lab) lab.firstChild.textContent = 'Uploading\u2026';
+  let n = 0;
+  for (const f of files) {
+    try { const data = await shrink(f); await new Promise((ok, no) => gs.run.withSuccessHandler(ok).withFailureHandler(no).addPhoto(t, data)); n++; }
+    catch (er) { toast('Photo not saved: ' + (er && er.message || 'error')); }
+  }
+  if ($('addph')) $('addph').firstChild.textContent = 'Add photos';
+  if (n) toast(n + ' photo' + (n > 1 ? 's' : '') + ' added');
+  if (cur && cur.Ticket === t) loadPhotos(t);
+});
+$('pb').addEventListener('click', e => {
+  const b = e.target.closest('[data-ph]'); if (!b) return;
+  const p = photos[+b.dataset.ph]; if (!p) return;
+  $('lbImg').src = p.data; $('lbCap').textContent = p.who + ' photo \u00b7 ' + p.date;
+  $('lbDel').hidden = !canEdit; $('lbDel').onclick = () => askPhotoDelete(p);
+  $('lb').hidden = false; $('lbClose').focus();
+});
+$('lbClose').addEventListener('click', () => { $('lb').hidden = true; });
+function askPhotoDelete(p){
+  const t = cur && cur.Ticket; if (!t) return;
+  $('cfmT').textContent = 'Delete photo?';
+  $('cfmP').textContent = 'This ' + p.who.toLowerCase() + ' photo will be moved to the trash in your Google Drive.';
+  $('cfm').hidden = false; $('cfmNo').focus();
+  $('cfmYes').onclick = () => {
+    const b = $('cfmYes'); b.disabled = true;
+    const fin = () => { b.disabled = false; $('cfm').hidden = true; };
+    gs.run.withSuccessHandler(() => { fin(); $('lb').hidden = true; toast('Photo deleted'); if (cur && cur.Ticket === t) loadPhotos(t); })
+      .withFailureHandler(er => { fin(); toast('Not deleted: ' + (er && er.message || 'error')); }).deletePhoto(t, p.id);
+  };
+}
+
 function doDelete(t){
   const b = $('cfmYes'); b.disabled = true; b.textContent = 'Deleting\u2026';
   const reset = () => { b.disabled = false; b.textContent = 'Delete'; $('cfm').hidden = true; };
