@@ -4,46 +4,345 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TD Schedule</title>
-<link rel="icon" type="image/png" href="../icon-192.png?v=2">
+<link rel="icon" href="../icon-192.png?v=2">
 <link rel="apple-touch-icon" href="../icon-180.png?v=2">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TD Schedule">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#080808">
-<meta name="robots" content="noindex">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080808;color:#f1f1f3;font:16px/1.5 Inter,system-ui,sans-serif;padding:24px}
-main{max-width:360px;width:100%;text-align:center}
-img{width:96px;height:96px;border-radius:20px}
-h1{font-family:Archivo,sans-serif;font-size:32px;margin:14px 0 0;line-height:1.1}
-h1 span{color:#e2343b;font-size:.5em;vertical-align:middle;margin-left:4px}
-.sub{color:#a0a2aa;margin:4px 0 24px}
-.btn{display:block;min-height:54px;line-height:54px;border-radius:14px;background:#c62127;color:#fff;font-weight:600;font-size:17px;text-decoration:none}
-.note{color:#a0a2aa;font-size:14px;margin:14px 0 0}
-details{margin-top:22px;text-align:left;background:#19191c;border:1px solid #2d2e33;border-radius:12px;padding:12px 14px;font-size:14px}
-summary{cursor:pointer;font-weight:600}
+/* VOICE: the shop's day book — terse, scannable
+   IDEA: the drop-off log on the bench: times down the left, tickets beside them
+   PICTURE: the schedule list itself, with status tags like repair tickets
+   COLOUR and TYPE: black, Tech Doc red, white; Archivo + Inter
+   LAYOUT: header, tabs, counts, list; details slide over */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f4,#0e0e10);--card:light-dark(#fff,#19191c);--ink:light-dark(#111,#f1f1f3);--mute:light-dark(#5d5f66,#a0a2aa);--line:light-dark(#dedfe3,#2d2e33);--acc:light-dark(#c62127,#ff4d55);--soft:light-dark(#fdeced,#3a1517)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+
+<style>
+#login{position:fixed;inset:0;z-index:50;background:#080808;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#login.on{display:flex}
+#login img{width:110px;height:110px;border-radius:18px}
+#login h2{font-size:24px}#login h2 i{color:#ff4d55;font-style:normal}
+#loginMsg{color:#c9c9cf;max-width:320px;font-size:15px}
+</style>
+<div id="login"><img src="../icon-192.png?v=2" alt=""><h2>Tech Doc <i>LLC</i> schedule</h2><div id="gbtn"></div><p id="loginMsg">Sign in with your Google account.</p></div>
+<script>
+(function(){
+  var API = "https://script.google.com/macros/s/AKfycbxHSBWC3_2iQefVZtfjyvzrEMbxFUIlYrS4ANr1qdkQ9wWWFIfkvqa0AHmCkqruh63TZA/exec", CID = "624511391105-e1tfp890foeehunkua9bj7fn7k7ukroa.apps.googleusercontent.com", KEY = "td_sched_token";
+  function getTok(){ try{ var t = JSON.parse(localStorage.getItem(KEY) || "null"); if (t && t.exp*1000 > Date.now() + 60000) return t.v; }catch(e){} return ""; }
+  function setTok(v){ try{ var p = JSON.parse(atob(v.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))); localStorage.setItem(KEY, JSON.stringify({v:v, exp:p.exp})); }catch(e){} }
+  var queue = [];
+  function showLogin(msg){ document.getElementById("login").classList.add("on"); if (msg) document.getElementById("loginMsg").textContent = msg; try{ google.accounts.id.prompt(); }catch(e){} }
+  function call(fn, args, ok, fail){
+    var tok = getTok();
+    if (!tok){ queue.push([fn,args,ok,fail]); showLogin(); return; }
+    fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({fn:fn, args:args, token:tok})})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (d.error){
+          if (/sign in|sign-in|not authorized/i.test(d.error)){
+            try{ localStorage.removeItem(KEY); }catch(e){}
+            if (/not authorized/i.test(d.error)){ showLogin("That Google account isn't on the schedule list. Sign in with an approved account."); queue.push([fn,args,ok,fail]); return; }
+            queue.push([fn,args,ok,fail]); showLogin(); return;
+          }
+          fail && fail(new Error(d.error));
+        } else ok && ok(d.result);
+      })
+      .catch(function(e){ fail && fail(new Error("Network error. Check your connection.")); });
+  }
+  function chain(){
+    var s = null, f = null;
+    return new Proxy({}, { get: function(_, name){
+      if (name === "withSuccessHandler") return function(h){ s = h; return this; };
+      if (name === "withFailureHandler") return function(h){ f = h; return this; };
+      return function(){ var ok = s, fail = f; s = f = null; call(name, Array.prototype.slice.call(arguments), ok, fail); };
+    }});
+  }
+  window.gs = { get run(){ return chain(); } };
+  window.onGoogleLibraryLoad = function(){
+    google.accounts.id.initialize({ client_id: CID, auto_select: true, cancel_on_tap_outside: false, use_fedcm_for_prompt: true,
+      callback: function(resp){
+        setTok(resp.credential);
+        document.getElementById("login").classList.remove("on");
+        var q = queue; queue = [];
+        q.forEach(function(c){ call(c[0], c[1], c[2], c[3]); });
+      }});
+    google.accounts.id.renderButton(document.getElementById("gbtn"), {theme:"filled_black", size:"large", shape:"pill", text:"signin_with"});
+    if (document.getElementById("login").classList.contains("on")) google.accounts.id.prompt();
+  };
+})();
+</script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+
+<style>
+.top{background:#080808;color:#fff;border-bottom:4px solid #c62127;position:sticky;top:0;z-index:3}
+.bar1{display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto;padding:10px 14px}
+.bar1 img{width:40px;height:40px;border-radius:8px;flex:none}
+.bar1 h1{font-size:20px;flex:1}
+.bar1 h1 span{color:#e2343b}
+.icon{min-width:44px;height:44px;border-radius:12px;border:1px solid #333;background:#1a1a1a;color:#fff;cursor:pointer;padding:0 12px;font-weight:600;font-size:14px}
+.tabs{display:flex;max-width:760px;margin:0 auto;padding:0 8px;overflow-x:auto}
+.tabs button{flex:1 0 auto;background:none;border:0;color:#bbb;padding:10px 12px 12px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;min-height:44px}
+.tabs button[aria-selected=true]{color:#fff;border-color:#e2343b}
+</style>
+<header class="top">
+<div class="bar1"><img src="../icon-192.png?v=2" alt=""><h1>Tech Doc schedule</h1><button class="icon" id="refresh" aria-label="Refresh">↻</button></div>
+<nav class="tabs" role="tablist">
+<button role="tab" data-v="day" aria-selected="true">Day</button>
+<button role="tab" data-v="week">Week</button>
+<button role="tab" data-v="shop">In shop</button>
+<button role="tab" data-v="search">Search</button>
+</nav>
+</header>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-family:Archivo,sans-serif;font-size:28px;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.nav h2{flex:1;font-size:20px;text-align:center}
+.nb{min-width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;padding:0 12px}
+.q{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:10px 14px;font-size:16px;margin-bottom:12px}
+.day-h{font-size:15px;font-weight:600;color:var(--mute);margin:18px 0 8px;display:flex;justify-content:space-between}
+.empty{color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center}
+.msg{color:var(--mute);padding:20px 0;text-align:center}
+.card{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer}
+.card .t{font-family:Archivo,sans-serif;font-size:18px;white-space:nowrap}
+.card .t small{display:block;font-family:Inter,sans-serif;font-size:12px;color:var(--mute);font-weight:500}
+.card .n{font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card .n small{color:var(--mute);font-weight:500;font-size:13px}
+.card .d{font-size:14px;color:var(--mute);margin-top:2px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;margin-top:6px;background:var(--line);color:var(--ink);white-space:nowrap}
+.pill.booked{background:var(--soft);color:var(--acc)}
+.pill.work{background:#1d4ed8;color:#fff}
+.pill.ready{background:#c62127;color:#fff}
+.pill.done{background:transparent;border:1px solid var(--line);color:var(--mute)}
+.card.dim{opacity:.55}
+</style>
 <main>
-<img src="../icon-180.png?v=2" alt="Tech Doc logo">
-<h1>Tech Doc<span>LLC</span></h1>
-<p class="sub">Shop schedule</p>
-<a class="btn" id="go" href="https://script.google.com/macros/s/AKfycbxNPgPzi8hV9peFLxj_z4Zp1vPnZhoyQe395e7LXGoGjby_EWfjAdGdimEdGrw0IAyscA/exec">Open schedule</a>
-<p class="note">Staff only. You'll sign in with your Google account.</p>
-<details><summary>Add to your home screen</summary>
-<p><b>iPhone:</b> in Safari, tap Share → Add to Home Screen.<br><b>Android:</b> in Chrome, tap ⋮ → Add to Home screen.</p>
-<p>After that, tapping the icon opens the schedule directly.</p>
-</details>
+<div class="stats" id="stats"></div>
+<div id="view"><p class="msg">Loading bookings…</p></div>
 </main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:none}
+.sheet.open{display:block}
+.panel{position:absolute;inset:0;margin-left:auto;max-width:560px;background:var(--bg);overflow-y:auto;animation:sl .2s ease}
+@keyframes sl{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+.ph{position:sticky;top:0;background:#080808;color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px;z-index:2}
+.ph h2{flex:1;font-size:18px}
+.pb{padding:14px 14px 100px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.box h3{font-size:15px;margin:0 0 8px}
+.kv{display:flex;gap:10px;padding:3px 0;font-size:15px}
+.kv dt{flex:none;width:96px;color:var(--mute)}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acts a{flex:1 1 90px;text-align:center;min-height:44px;line-height:44px;border-radius:12px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chips span{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;font-weight:500;background:var(--card)}
+.chips input:checked+span{border-color:var(--acc);background:var(--soft);color:var(--acc)}
+.chips input:focus-visible+span{outline:3px solid var(--acc)}
+.fl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:12px 0 4px}
+.in{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px;font-size:16px}
+textarea.in{min-height:80px;resize:vertical}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.save{position:fixed;bottom:0;right:0;width:min(560px,100%);padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);border-top:1px solid var(--line)}
+.save button{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+.save button:disabled{opacity:.6}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:20;display:none}
+</style>
+<div class="sheet" id="sheet"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="pt">
+<div class="ph"><h2 id="pt"></h2><button class="icon" id="close" aria-label="Close">✕</button></div>
+<div class="pb" id="pb"></div>
+<div class="save"><button id="save">Save changes</button></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
 <script>
 {
-const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-if (standalone) location.replace(document.getElementById('go').href);
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const live = true;
+const SHOP = ['Checked in','Diagnosing','Waiting on approval','Waiting on parts','In repair','Ready for pickup'];
+const CLOSED = ['Picked up','Estimate declined','Cancelled','No-show'];
+const COND = ['Clean / good','Scratches / scuffs','Dents / cracks','Port damage visible','Possible liquid','Prior repair / opened','Missing screws / parts','Data loss risk disclosed'];
+const SLOTS = ['09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00'];
+const PAY_URL = 'https://techdoc409.github.io/techdoc/pay.html?t=';
+const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.]/g, '')); return isNaN(n) ? 0 : n; };
+const isPaid = r => num(r['Paid $']) > 0 && num(r['Paid $']) >= num(r['Quoted to customer $']);
+const payMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Your ' + r.System + ' (' + r.Ticket + ') is ready. Total: $' + num(r['Quoted to customer $']).toFixed(2) + '. Pay here: ' + PAY_URL + encodeURIComponent(r.Ticket);
+let rows = [], statuses = [], today = '', view = 'day', day = '', q = '', cur = null, canEdit = true;
+
+const pad = n => String(n).padStart(2,'0');
+const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+const toDate = iso => { const p = iso.split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+const addDays = (iso, n) => { const d = toDate(iso); d.setDate(d.getDate() + n); return isoOf(d); };
+const fmtDay = (iso, o) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? toDate(iso).toLocaleDateString(undefined, o || { weekday:'short', month:'short', day:'numeric' }) : iso;
+const fmtTime = t => /^\d{2}:\d{2}$/.test(t) ? ((+t.slice(0,2) % 12) || 12) + ':' + t.slice(3) + (+t.slice(0,2) < 12 ? ' AM' : ' PM') : t;
+const cls = s => s === 'Booked' ? 'booked' : s === 'Ready for pickup' ? 'ready' : SHOP.includes(s) ? 'work' : 'done';
+const byWhen = (a, b) => (a['Drop-off date'] + a.Time).localeCompare(b['Drop-off date'] + b.Time);
+
+function mock(){
+  const t = isoOf(new Date());
+  const names = ['Jordan Miller','Ava Larson','Cody Hanson','Mia Olson','Tyler Berg','Emma Nelson','Logan Johnson','Kaylee Peterson','Mason Lee','Brooke Anderson'];
+  const sys = ['PS5','Xbox Series','Switch','PS4','Xbox One'];
+  const iss = ['No HDMI / no picture','Stick drift','Overheating / shutdown','Disc drive issue','No power / won\'t turn on'];
+  const st = ['Booked','Booked','Checked in','Diagnosing','Waiting on parts','Ready for pickup','Booked','In repair','Booked','Picked up'];
+  return { today:t, statuses:['Booked','Checked in','Diagnosing','Waiting on approval','Waiting on parts','In repair','Ready for pickup','Picked up','Estimate declined','Cancelled','No-show'],
+    rows: names.map((n,i) => ({ Ticket:'TD-' + (1001+i), Status:st[i], 'Drop-off date':addDays(t, [0,0,-2,-1,-3,-4,1,-1,2,-6][i]), Time:SLOTS[(i*3)%8], Name:n, Phone:'(701) 555-01' + pad(10+i),
+      Email:i%2 ? '' : n.split(' ')[0].toLowerCase() + '@example.com', 'Preferred contact':['Text','Call','Email'][i%3], 'Notify when ready':'Yes', System:sys[i%5], 'Model / color':i%3 ? '' : 'Slim, white', 'Serial #':'',
+      'Left with unit':i%2 ? 'Controller' : 'HDMI, Power cord', 'Other items':'', 'Reported issues':iss[i%5], 'Customer description':i%2 ? '' : 'Started after we moved it. Fan gets loud then it shuts off.',
+      'Agreed to terms (signed as)':n, 'Signed at':t + ' 08:00', 'Date in':'', 'Est. ready':'', 'Condition at check-in':'', 'Photos taken':'', 'Tech initials':'', 'Est. diagnosis fee $':'', 'Quoted to customer $':'', 'Received by':'', 'Customer copy given':'', 'Staff notes':'' })) };
+}
+
+function load(){
+  const ok = r => { rows = r.rows; statuses = r.statuses; today = r.today; canEdit = r.canEdit !== false; if (!day) day = today; render(); };
+  const fail = e => { $('view').innerHTML = '<p class="msg">Couldn\'t load bookings: ' + esc(e && e.message || 'unknown error') + '</p>'; };
+  if (live) gs.run.withSuccessHandler(ok).withFailureHandler(fail).getBookings();
+  else ok(mock());
+}
+
+function card(r){
+  const closed = CLOSED.includes(r.Status);
+  return `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button>`;
+}
+
+function render(){
+  const act = rows.filter(r => !['Cancelled','No-show'].includes(r.Status));
+  $('stats').innerHTML = [
+    [act.filter(r => r['Drop-off date'] === today).length, 'drop-offs today'],
+    [rows.filter(r => SHOP.includes(r.Status)).length, 'in the shop'],
+    [rows.filter(r => r.Status === 'Ready for pickup').length, 'ready for pickup']
+  ].map(s => `<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  let h = '';
+  if (view === 'day') {
+    const list = rows.filter(r => r['Drop-off date'] === day).sort(byWhen);
+    h = `<div class="nav"><button class="nb" data-go="-1" aria-label="Previous day">‹</button><h2>${esc(day === today ? 'Today · ' + fmtDay(day) : fmtDay(day, { weekday:'long', month:'short', day:'numeric' }))}</h2><button class="nb" data-go="1" aria-label="Next day">›</button>${day !== today ? '<button class="nb" data-go="0">Today</button>' : ''}</div>`;
+    h += list.length ? list.map(card).join('') : '<div class="empty">No drop-offs booked for this day.</div>';
+  } else if (view === 'week') {
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(today, i), list = rows.filter(r => r['Drop-off date'] === d && !['Cancelled','No-show'].includes(r.Status)).sort(byWhen);
+      h += `<div class="day-h"><span>${esc(i === 0 ? 'Today' : fmtDay(d, { weekday:'long', month:'short', day:'numeric' }))}</span><span>${list.length || ''}</span></div>`;
+      h += list.length ? list.map(card).join('') : '<div class="empty">Nothing booked</div>';
+    }
+  } else if (view === 'shop') {
+    SHOP.forEach(s => {
+      const list = rows.filter(r => r.Status === s).sort(byWhen);
+      if (list.length) h += `<div class="day-h"><span>${esc(s)}</span><span>${list.length}</span></div>` + list.map(card).join('');
+    });
+    if (!h) h = '<div class="empty">No consoles in the shop right now.</div>';
+  } else {
+    h = `<input class="q" id="q" type="search" placeholder="Name, phone, ticket or console" value="${esc(q)}" aria-label="Search bookings">`;
+    const k = q.trim().toLowerCase(), digits = k.replace(/\D/g, '');
+    const list = k ? rows.filter(r => [r.Name, r.Ticket, r.System, r.Email, r['Reported issues']].join(' ').toLowerCase().includes(k) || (digits.length > 2 && r.Phone.replace(/\D/g,'').includes(digits))) : rows.slice();
+    list.sort(byWhen).reverse();
+    h += list.length ? list.slice(0, 100).map(card).join('') : '<div class="empty">No matches.</div>';
+  }
+  $('view').innerHTML = h;
+  if (view === 'search') { const i = $('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  view = b.dataset.v;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  render();
+});
+$('view').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g) { day = g.dataset.go === '0' ? today : addDays(day, +g.dataset.go); return render(); }
+  const c = e.target.closest('.card'); if (c) open(c.dataset.t);
+});
+$('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
+$('refresh').addEventListener('click', load);
+
+const kv = (k, v) => v ? `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '';
+const radios = (name, list, val) => `<div class="chips">${list.map(s => `<label><input type="radio" name="${name}" value="${esc(s)}"${s === val ? ' checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>`;
+const field = (label, key, type) => `<label class="fl">${esc(label)}<input class="in" data-k="${esc(key)}" type="${type || 'text'}" value="${esc(cur[key])}"></label>`;
+
+function open(t){
+  cur = rows.find(r => r.Ticket === t); if (!cur) return;
+  const r = cur, tel = r.Phone.replace(/[^\d+]/g, ''), cond = (r['Condition at check-in'] || '').split(', ');
+  const slots = SLOTS.includes(r.Time) ? SLOTS : SLOTS.concat(r.Time ? [r.Time] : []);
+  $('pt').textContent = r.Ticket + ' · ' + r.Name;
+  $('pb').innerHTML = `
+<div class="box"><h3>Customer</h3>${kv('Phone', r.Phone)}${kv('Email', r.Email)}${kv('Prefers', r['Preferred contact'])}${kv('Notify ready', r['Notify when ready'])}
+<div class="acts"><a href="tel:${esc(tel)}" target="_top">Call</a><a href="sms:${esc(tel)}" target="_top">Text</a>${r.Email ? `<a href="mailto:${esc(r.Email)}" target="_top">Email</a>` : ''}</div></div>
+<div class="box"><h3>Console</h3>${kv('Drop-off', fmtDay(r['Drop-off date'], { weekday:'long', month:'short', day:'numeric' }) + ', ' + fmtTime(r.Time))}${kv('System', r.System)}${kv('Model / color', r['Model / color'])}${kv('Serial #', r['Serial #'])}${kv('Left with it', [r['Left with unit'], r['Other items']].filter(Boolean).join(', ') || 'Console only')}${kv('Issues', r['Reported issues'])}${kv('Description', r['Customer description'])}${kv('Signed', r['Agreed to terms (signed as)'] ? r['Agreed to terms (signed as)'] + ' · ' + r['Signed at'] : '')}</div>
+<div class="box"><h3>Status</h3>${radios('st', statuses, r.Status)}</div>
+<div class="box"><h3>Payment</h3>${kv('Quoted', r['Quoted to customer $'] ? '$' + num(r['Quoted to customer $']).toFixed(2) : 'Not set yet (fill in Quoted to customer $ below)')}
+<div class="g2">${field('Paid $', 'Paid $')}${field('Paid on', 'Paid on', 'date')}</div>
+<label class="fl">Paid via</label>${radios('pv', ['Cash App','Venmo','PayPal','Cash','Card','Other'], r['Paid via'])}
+<div class="acts"><button type="button" class="nb" id="full">Mark paid in full</button><a href="sms:${esc(tel)}?&body=${esc(encodeURIComponent(payMsg(r)))}" target="_top">Text pay link</a><button type="button" class="nb" id="cpl">Copy pay link</button></div></div>
+<div class="box"><h3>At check-in</h3><div class="chips">${COND.map(c => `<label><input type="checkbox" name="cond" value="${esc(c)}"${cond.includes(c) ? ' checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div>
+<label class="fl">Photos taken?</label>${radios('ph', ['Yes','No'], r['Photos taken'])}
+<div class="g2">${field('Date in', 'Date in', 'date')}${field('Est. ready', 'Est. ready', 'date')}${field('Tech initials', 'Tech initials')}${field('Received by', 'Received by')}${field('Est. diagnosis fee $', 'Est. diagnosis fee $')}${field('Quoted to customer $', 'Quoted to customer $')}</div>
+<label class="fl">Customer copy given?</label>${radios('cc', ['Yes','No'], r['Customer copy given'])}
+<label class="fl">Staff notes<textarea class="in" data-k="Staff notes">${esc(r['Staff notes'])}</textarea></label></div>
+<div class="box"><h3>Reschedule drop-off</h3><div class="g2">${field('Date', 'Drop-off date', 'date')}<label class="fl">Time<select class="in" data-k="Time">${slots.map(s => `<option value="${esc(s)}"${s === r.Time ? ' selected' : ''}>${esc(fmtTime(s))}</option>`).join('')}</select></label></div></div>`;
+  if (!canEdit) $('pb').querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = true; });
+  document.querySelector('.save').style.display = canEdit ? '' : 'none';
+  $('sheet').classList.add('open');
+  $('pb').parentElement.scrollTop = 0;
+  $('close').focus();
+}
+
+function collect(){
+  const f = {};
+  document.querySelectorAll('#pb [data-k]').forEach(el => { f[el.dataset.k] = el.value.trim(); });
+  const v = n => (document.querySelector(`#pb input[name="${n}"]:checked`) || {}).value || '';
+  f.Status = v('st'); f['Photos taken'] = v('ph'); f['Customer copy given'] = v('cc'); f['Paid via'] = v('pv');
+  f['Condition at check-in'] = [...document.querySelectorAll('#pb input[name="cond"]:checked')].map(i => i.value).join(', ');
+  if (f.Status !== 'Booked' && f.Status !== cur.Status && f.Status === 'Checked in' && !f['Date in']) f['Date in'] = today;
+  const changed = {};
+  Object.keys(f).forEach(k => { if ((cur[k] || '') !== f[k]) changed[k] = f[k]; });
+  return changed;
+}
+
+function toast(m){ const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, 2200); }
+function close(){ $('sheet').classList.remove('open'); cur = null; }
+$('close').addEventListener('click', close);
+$('pb').addEventListener('click', e => {
+  if (e.target.id === 'full') {
+    const q = $('pb').querySelector('[data-k="Quoted to customer $"]').value;
+    if (!num(q)) return toast('Enter the quote first');
+    $('pb').querySelector('[data-k="Paid $"]').value = num(q).toFixed(2);
+    $('pb').querySelector('[data-k="Paid on"]').value = today;
+    toast('Filled in — choose how they paid, then Save');
+  }
+  if (e.target.id === 'cpl') navigator.clipboard.writeText(PAY_URL + encodeURIComponent(cur.Ticket)).then(() => toast('Pay link copied'), () => toast('Copy not allowed here'));
+});
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur) close(); });
+
+$('save').addEventListener('click', () => {
+  const ch = collect();
+  if (!Object.keys(ch).length) { toast('No changes'); return close(); }
+  const b = $('save'); b.disabled = true; b.textContent = 'Saving…';
+  const done = row => { b.disabled = false; b.textContent = 'Save changes'; Object.assign(cur, row); close(); render(); toast('Saved'); };
+  const fail = e => { b.disabled = false; b.textContent = 'Save changes'; toast('Not saved: ' + (e && e.message || 'error')); };
+  if (live) gs.run.withSuccessHandler(done).withFailureHandler(fail).updateBooking(cur.Ticket, ch);
+  else setTimeout(() => done(Object.assign({}, cur, ch)), 300);
+});
+
+setInterval(() => { if (!cur && !document.hidden && view !== 'search') load(); }, 120000);
+load();
 }
 </script>
 </body>
