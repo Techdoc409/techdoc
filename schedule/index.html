@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TD Schedule</title>
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TD Schedule">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#080808">
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080808;color:#f1f1f3;font:16px/1.5 Inter,system-ui,sans-serif;padding:24px}
+main{max-width:360px;width:100%;text-align:center}
+img{width:96px;height:96px;border-radius:20px}
+h1{font-family:Archivo,sans-serif;font-size:32px;margin:14px 0 0;line-height:1.1}
+h1 span{color:#e2343b;font-size:.5em;vertical-align:middle;margin-left:4px}
+.sub{color:#a0a2aa;margin:4px 0 24px}
+.btn{display:block;min-height:54px;line-height:54px;border-radius:14px;background:#c62127;color:#fff;font-weight:600;font-size:17px;text-decoration:none}
+.note{color:#a0a2aa;font-size:14px;margin:14px 0 0}
+details{margin-top:22px;text-align:left;background:#19191c;border:1px solid #2d2e33;border-radius:12px;padding:12px 14px;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<img src="../icon-180.png" alt="Tech Doc logo">
+<h1>Tech Doc<span>LLC</span></h1>
+<p class="sub">Shop schedule</p>
+<a class="btn" id="go" href="https://script.google.com/macros/s/AKfycbxNPgPzi8hV9peFLxj_z4Zp1vPnZhoyQe395e7LXGoGjby_EWfjAdGdimEdGrw0IAyscA/exec">Open schedule</a>
+<p class="note">Staff only. You'll sign in with your Google account.</p>
+<details><summary>Add to your home screen</summary>
+<p><b>iPhone:</b> in Safari, tap Share → Add to Home Screen.<br><b>Android:</b> in Chrome, tap ⋮ → Add to Home screen.</p>
+<p>After that, tapping the icon opens the schedule directly.</p>
+</details>
+</main>
+<script>
+{
+const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+if (standalone) location.replace(document.getElementById('go').href);
+}
+</script>
+</body>
+</html>
