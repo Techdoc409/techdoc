@@ -90,6 +90,7 @@ function show(r){
     if (r.pay.cashtag) h += `<a class="btn ca" target="_blank" rel="noopener" href="https://cash.app/$${enc(r.pay.cashtag)}/${amt}">Pay with Cash App</a>`;
     if (r.pay.venmo) h += `<a class="btn vm" target="_blank" rel="noopener" href="https://venmo.com/?txn=pay&audience=private&recipients=${enc(r.pay.venmo)}&amount=${amt}&note=${enc('Tech Doc ' + r.ticket)}">Pay with Venmo</a>`;
     h += `<div class="note">Put this in the payment note: <b>${esc(r.ticket)}</b><button type="button" id="cp">Copy</button></div>`;
+    if (r.cashPct) h += `<p class="fine">Prices include card and app payment fees. Paying cash in person? You get ${esc(r.cashPct)}% off: <b>${money(Math.round(r.due * (100 - r.cashPct)) / 100)}</b>.</p>`;
     h += `<p class="fine">You'll leave this page to pay in the app you choose. We mark your ticket paid once the payment arrives. Questions? Call or text ${esc(r.shop.phone)}.</p>`;
   } else if (r.paid > 0) {
     h += `<p class="ok">Paid in full (${money(r.paid)}). Thank you!</p>`;
