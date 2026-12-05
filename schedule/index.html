@@ -226,7 +226,11 @@ textarea.in{min-height:80px;resize:vertical}
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = true;
-const SHOP = ['Checked in','Diagnosing','Waiting on approval','Waiting on parts','In repair','Ready for pickup'];
+const SHOP = ['Checked in','Diagnosing','Waiting on approval','Approved','Waiting on parts','In repair','Testing','Ready for pickup'];
+const WARRANTY_DAYS = 90;
+const digits10 = p => String(p || '').replace(/\D/g, '').slice(-10);
+const estMsg = (r, amt) => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. The estimate for your ' + r.System + ' repair (' + r.Ticket + ') is $' + num(amt).toFixed(2) + '. Review it and tap Approve or Decline here: ' + TRACK_URL + encodeURIComponent(r.Ticket);
+const warrantyEnd = r => { const d = r['Completed on']; if (!/^\d{4}-\d{2}-\d{2}/.test(d || '') || !['Picked up','Shipped back'].includes(r.Status) || /^Declined/.test(r['Estimate response'] || '')) return ''; return addDays(d.slice(0, 10), WARRANTY_DAYS); };
 const CLOSED = ['Picked up','Shipped back','Estimate declined','Cancelled','No-show'];
 const COND = ['Clean / good','Scratches / scuffs','Dents / cracks','Port damage visible','Possible liquid','Prior repair / opened','Missing screws / parts','Data loss risk disclosed'];
 const SLOTS = (() => { const a = []; for (let m = 9 * 60; m <= 19 * 60; m += 15) a.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return a; })();
@@ -335,10 +339,15 @@ function open(t){
   $('pb').innerHTML = `
 <div class="box"><h3>Customer</h3>${kv('Phone', r.Phone)}${kv('Email', r.Email)}${kv('Prefers', r['Preferred contact'])}${kv('Notify ready', r['Notify when ready'])}
 ${kv('Return to', r['Return address'])}
+${(() => { const o = rows.filter(x => x.Ticket !== r.Ticket && digits10(x.Phone) === digits10(r.Phone)).sort(byWhen).reverse(); return o.length ? `<label class="fl">Past repairs (${o.length})</label><div class="acts">${o.map(x => `<button type="button" class="nb" data-open="${esc(x.Ticket)}">${esc(x.Ticket)} · ${esc(x.System)} · ${esc(x.Status)}</button>`).join('')}</div>` : ''; })()}
 <div class="acts"><a href="tel:${esc(tel)}" target="_top">Call</a><a href="sms:${esc(tel)}" target="_top">Text</a>${r.Email ? `<a href="mailto:${esc(r.Email)}" target="_top">Email</a>` : ''}<a href="sms:${esc(tel)}?&body=${esc(encodeURIComponent(trackMsg(r)))}" target="_top">Text status link</a></div></div>
-<div class="box"><h3>Console</h3>${isShip(r) ? kv('Arriving', 'Shipping in (booked ' + fmtDay(r['Drop-off date']) + ')') : kv('Drop-off', fmtDay(r['Drop-off date'], { weekday:'long', month:'short', day:'numeric' }) + ', ' + fmtTime(r.Time))}${kv('System', r.System)}${kv('Model / color', r['Model / color'])}${kv('Serial #', r['Serial #'])}${kv('Left with it', [r['Left with unit'], r['Other items']].filter(Boolean).join(', ') || 'Console only')}${kv('Issues', r['Reported issues'])}${kv('Description', r['Customer description'])}${kv('Signed', r['Agreed to terms (signed as)'] ? r['Agreed to terms (signed as)'] + ' · ' + r['Signed at'] : '')}</div>
+<div class="box"><h3>Console</h3>${isShip(r) ? kv('Arriving', 'Shipping in (booked ' + fmtDay(r['Drop-off date']) + ')') : kv('Drop-off', fmtDay(r['Drop-off date'], { weekday:'long', month:'short', day:'numeric' }) + ', ' + fmtTime(r.Time))}${kv('System', r.System)}${kv('Model / color', r['Model / color'])}${kv('Serial #', r['Serial #'])}${kv('Left with it', [r['Left with unit'], r['Other items']].filter(Boolean).join(', ') || 'Console only')}${kv('Issues', r['Reported issues'])}${kv('History', r['Damage history'])}${kv('Description', r['Customer description'])}${kv('Signed', r['Agreed to terms (signed as)'] ? r['Agreed to terms (signed as)'] + ' · ' + r['Signed at'] : '')}</div>
 <div class="box"><h3>Photos</h3><div class="phg" id="phg"><p class="msg" style="padding:4px 0;text-align:left">Loading photos\u2026</p></div>${canEdit ? '<label class="nb addph" id="addph">Add photos<input type="file" id="phIn" accept="image/*" multiple hidden></label>' : ''}</div>
-<div class="box"><h3>Status</h3>${radios('st', statuses, r.Status)}</div>
+<div class="box"><h3>Status</h3>${radios('st', statuses, r.Status)}${kv('Completed on', r['Completed on'])}${warrantyEnd(r) ? kv('Warranty until', fmtDay(warrantyEnd(r), { month:'short', day:'numeric', year:'numeric' })) : ''}</div>
+<div class="box"><h3>Estimate</h3>${kv('Customer answer', r['Estimate response'] || (r.Status === 'Waiting on approval' ? 'Waiting for the customer' : ''))}
+<label class="fl">What the repair includes (customer sees this)<textarea class="in" data-k="Estimate notes" placeholder="e.g. Replace HDMI port, clean and repaste. Parts and labor.">${esc(r['Estimate notes'])}</textarea></label>
+<div class="acts"><button type="button" class="nb" id="sendEst">Send estimate for approval</button></div>
+<p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Fill in Quoted to customer $ below first. This saves the ticket as Waiting on approval and opens a text with their approve link.</p></div>
 ${isShip(r) ? `<div class="box"><h3>Return shipping</h3>${kv('Ship to', r['Return address'] || 'No address given')}
 <label class="fl">Carrier</label>${radios('rc', ['USPS','UPS','FedEx','Other'], r['Return carrier'])}
 ${field('Tracking #', 'Return tracking')}
@@ -496,6 +505,19 @@ function doDelete(t){
   if (live) gs.run.withSuccessHandler(ok).withFailureHandler(fail).deleteBooking(t);
   else setTimeout(ok, 300);
 }
+
+$('pb').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]');
+  if (o) { open(o.dataset.open); return; }
+  if (!e.target.closest('#sendEst') || !cur) return;
+  const q = document.querySelector('#pb [data-k="Quoted to customer $"]');
+  if (!q || !(num(q.value) > 0)) { toast('Enter Quoted to customer $ first'); if (q) q.focus(); return; }
+  const st = document.querySelector('#pb input[name="st"][value="Waiting on approval"]');
+  if (st) st.checked = true;
+  const tel = cur.Phone.replace(/[^\d+]/g, ''), body = estMsg(cur, q.value);
+  $('save').click();
+  setTimeout(() => { window.location.href = 'sms:' + tel + '?&body=' + encodeURIComponent(body); }, 400);
+});
 
 $('save').addEventListener('click', () => {
   const ch = collect();
