@@ -1,15 +1,38 @@
 {
+  "id": "/techdoc/",
   "name": "Tech Doc LLC",
   "short_name": "Tech Doc",
-  "start_url": "./",
+  "description": "Book a console repair, track your repair and pay online with Tech Doc LLC in Williston, ND.",
+  "start_url": "/techdoc/",
+  "scope": "/techdoc/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#080808",
   "theme_color": "#080808",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": [
+    "business",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icon-180.png",
