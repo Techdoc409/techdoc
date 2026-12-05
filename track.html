@@ -100,14 +100,14 @@ const params = new URLSearchParams(location.search);
 if (params.get('t')) { $('t').value = params.get('t'); }
 try { const saved = JSON.parse(localStorage.getItem('td_track') || 'null'); if (saved && (!params.get('t') || saved.t === params.get('t').toUpperCase())) { $('t').value = saved.t; $('p').value = saved.p; } } catch (e) {}
 
-const ORDER = ['Booked','Checked in','Diagnosing','Waiting on approval','Waiting on parts','In repair','Ready for pickup','Picked up','Shipped back'];
+let lastT = '', lastP = '';
 function stages(r){
   const shipped = r.ship;
   const list = [
     { k:['Booked'], t: shipped ? 'Booked — waiting for your package' : 'Booked', s: shipped ? '' : (r.dropoff ? 'Drop-off ' + fmtWhen(r.dropoff) : '') },
     { k:['Checked in'], t: shipped ? 'Arrived at the shop' : 'Checked in', s: r.dateIn ? fmtDay(r.dateIn) : '' },
-    { k:['Diagnosing','Waiting on approval'], t:'Diagnosing', s: r.status === 'Waiting on approval' ? 'Waiting on your OK for the estimate — check your texts' : '' },
-    { k:['Waiting on parts','In repair'], t:'Repairing', s: r.status === 'Waiting on parts' ? 'Waiting on parts' : (r.estReady ? 'Estimated ready ' + fmtDay(r.estReady) : '') },
+    { k:['Diagnosing','Waiting on approval'], t:'Diagnosing', s: r.status === 'Waiting on approval' ? 'Waiting on your OK — see the estimate below' : '' },
+    { k:['Approved','Waiting on parts','In repair','Testing'], t:'Repairing', s: r.status === 'Waiting on parts' ? 'Waiting on parts' : r.status === 'Testing' ? 'Testing your repair' : r.status === 'Approved' ? 'Estimate approved — in line for repair' : (r.estReady ? 'Estimated ready ' + fmtDay(r.estReady) : '') },
     { k:['Ready for pickup'], t: shipped ? 'Repaired — getting ready to ship' : 'Ready for pickup', s:'' },
     { k: shipped ? ['Shipped back','Picked up'] : ['Picked up','Shipped back'], t: shipped ? 'Shipped back to you' : 'Picked up', s:'' }
   ];
@@ -125,18 +125,43 @@ function show(r){
     const st = stages(r);
     h += '<ol class="steps">' + st.list.map((x, i) => `<li class="${i < st.at || (i === st.at && i === st.list.length - 1) ? 'done' : i === st.at ? 'now' : ''}">${esc(x.t)}${(i <= st.at && x.s) ? `<small>${esc(x.s)}</small>` : ''}</li>`).join('') + '</ol>';
   }
+  if (r.status === 'Waiting on approval' && r.quoted > 0) {
+    h += `<div class="box est"><b>Your estimate</b><span style="font-family:Archivo,sans-serif;font-size:28px">${money(r.quoted)}</span>${r.estimateNotes ? `<p style="margin:8px 0 0">${esc(r.estimateNotes)}</p>` : ''}<p class="fine" style="margin:10px 0 6px">Approve to let us start the repair. If you decline, we'll get your console ready to return. A diagnosis fee may apply.</p><label for="sig" style="display:block;font-weight:600;font-size:14px;margin:8px 0 6px">Type your full name to confirm</label><input id="sig" autocomplete="name" maxlength="80" style="width:100%;min-height:48px;padding:11px 13px;border:1.5px solid #ccc;border-radius:12px;font-size:16px;box-sizing:border-box"><p id="estErr" style="color:#c62127;font-size:14px;margin:8px 0 0"></p></div><button type="button" class="btn go" data-est="approve">Approve ${money(r.quoted)}</button><button type="button" class="btn sec2" data-est="decline">Decline</button>`;
+  } else if (r.estimateResponse) h += `<div class="box"><b>Estimate</b>${esc(r.estimateResponse.replace(/ — signed .*/, ''))}${r.quoted > 0 ? ' · ' + money(r.quoted) : ''}</div>`;
+  if (r.warrantyUntil) h += `<div class="box"><b>Repair warranty</b>${esc(r.warrantyDays)}-day warranty on this repair, good through <strong>${esc(fmtDay(r.warrantyUntil))}</strong>. If the same problem comes back, call or text ${esc(r.shop.phone)}.</div>`;
   if (r.ship && r.status === 'Booked') h += r.shipTo ? `<div class="box"><b>Ship it to</b><address>${esc(r.shipTo)}</address>Put a note with <strong>${esc(r.ticket)}</strong> inside the box.</div>` : `<div class="box"><b>Ship it to</b>We'll text you our shipping address. Questions? ${esc(r.shop.phone)}</div>`;
   if (r.tracking) h += `<div class="box"><b>Return shipment${r.carrier ? ' · ' + esc(r.carrier) : ''}</b>${esc(r.tracking)}</div>` + (r.trackLink ? `<a class="btn sec2" target="_blank" rel="noopener" href="${esc(r.trackLink)}">Track the package</a>` : '');
   if (r.due > 0) h += `<div class="box"><b>Amount due</b><span style="font-family:Archivo,sans-serif;font-size:28px">${money(r.due)}</span></div><a class="btn go" href="pay.html?t=${encodeURIComponent(r.ticket)}">Pay now</a>`;
   else if (r.paid > 0) h += `<div class="box"><b>Payment</b>Paid in full (${money(r.paid)}). Thank you!</div>`;
-  h += `<p class="fine">Questions? Call or text ${esc(r.shop.phone)}.</p><button type="button" class="link" id="refresh">Refresh</button> · <button type="button" class="link" id="back">Look up a different ticket</button>`;
+  h += `<p class="fine">Questions? Call or text ${esc(r.shop.phone)}.</p><button type="button" class="link" id="refresh">Refresh</button> · <button type="button" class="link" id="hist">All my repairs</button> · <button type="button" class="link" id="back">Look up a different ticket</button><div id="histBox"></div>`;
   $('res').innerHTML = h; $('res').hidden = false; $('find').hidden = true;
 }
 
 $('res').addEventListener('click', e => {
   if (e.target.id === 'back') { $('res').hidden = true; $('find').hidden = false; }
   if (e.target.id === 'refresh') lookup();
+  if (e.target.id === 'hist') showHistory();
+  const h = e.target.closest('[data-open]');
+  if (h) { $('t').value = h.dataset.open; lookup(); window.scrollTo(0, 0); }
+  const d = e.target.closest('[data-est]');
+  if (d) respond(d.dataset.est, d);
 });
+
+function respond(choice, btn){
+  const name = ($('sig') || {}).value || '';
+  if (!name.trim()) { $('estErr').textContent = 'Please type your name to confirm.'; $('sig').focus(); return; }
+  document.querySelectorAll('[data-est]').forEach(b => { b.disabled = true; });
+  const label = btn.textContent; btn.textContent = choice === 'approve' ? 'Approving…' : 'Declining…';
+  const fail = er => { document.querySelectorAll('[data-est]').forEach(b => { b.disabled = false; }); btn.textContent = label; $('estErr').textContent = (er && er.message || 'Something went wrong.').replace(/^Error:\s*/, ''); };
+  if (live) google.script.run.withSuccessHandler(show).withFailureHandler(fail).respondEstimate(lastT, lastP, choice, name);
+}
+
+function showHistory(){
+  const box = $('histBox'); box.innerHTML = '<p class="fine">Loading your repairs…</p>';
+  const ok = list => { box.innerHTML = '<div class="box"><b>Your repairs with us</b>' + (list.length ? list.map(x => `<button type="button" class="link" data-open="${esc(x.ticket)}" style="display:block;text-align:left;margin:8px 0">${esc(x.ticket)} · ${esc(x.system)}${x.model ? ' ' + esc(x.model) : ''} · ${esc(x.status)}${x.date ? ' · ' + esc(fmtDay(x.date)) : ''}${x.warrantyUntil ? ' · warranty through ' + esc(fmtDay(x.warrantyUntil)) : ''}</button>`).join('') : '<p>No other repairs found.</p>') + '</div>'; };
+  const fail = er => { box.innerHTML = '<p class="fine">' + esc((er && er.message || 'Could not load your repairs.').replace(/^Error:\s*/, '')) + '</p>'; };
+  if (live) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).repairHistory(lastT, lastP);
+}
 
 function lookup(){
   const t = $('t').value.trim(), p = $('p').value;
@@ -144,7 +169,7 @@ function lookup(){
   if (p.replace(/\D/g, '').length < 7) return $('err').textContent = 'Enter the phone number you booked with.';
   $('err').textContent = ''; const b = $('look'); b.disabled = true; b.textContent = 'Looking up…';
   const done = () => { b.disabled = false; b.textContent = 'Check status'; };
-  const ok = r => { done(); try { localStorage.setItem('td_track', JSON.stringify({ t: r.ticket, p: p })); } catch (e) {} show(r); };
+  const ok = r => { done(); lastT = r.ticket; lastP = p; try { localStorage.setItem('td_track', JSON.stringify({ t: r.ticket, p: p })); } catch (e) {} show(r); };
   const fail = er => { done(); $('res').hidden = true; $('find').hidden = false; $('err').textContent = (er && er.message || 'Something went wrong.').replace(/^Error:\s*/, ''); };
   if (live) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).trackRepair(t, p);
   else setTimeout(() => ok({ ticket:t.toUpperCase(), first:'Jordan', system:'PS5', model:'Slim', issues:'No HDMI / no picture', status:'In repair', ship:true, dropoff:'', dateIn:'2026-12-04', estReady:'2026-12-09', carrier:'', tracking:'', trackLink:'', quoted:0, paid:0, due:0, shipTo:'', shop:{ phone:'(409) 920-3163' } }), 300);
