@@ -227,7 +227,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = true;
 const SHOP = ['Checked in','Diagnosing','Waiting on approval','Approved','Waiting on parts','In repair','Testing','Ready for pickup'];
-const WARRANTY_DAYS = 90;
+const WARRANTY_DAYS = 60;
 const digits10 = p => String(p || '').replace(/\D/g, '').slice(-10);
 const estMsg = (r, amt) => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. The estimate for your ' + r.System + ' repair (' + r.Ticket + ') is $' + num(amt).toFixed(2) + '. Review it and tap Approve or Decline here: ' + TRACK_URL + encodeURIComponent(r.Ticket);
 const warrantyEnd = r => { const d = r['Completed on']; if (!/^\d{4}-\d{2}-\d{2}/.test(d || '') || !['Picked up','Shipped back'].includes(r.Status) || /^Declined/.test(r['Estimate response'] || '')) return ''; return addDays(d.slice(0, 10), WARRANTY_DAYS); };
