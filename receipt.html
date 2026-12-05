@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icon-192.png?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Tech Doc">
+<meta name="theme-color" content="#080808">
+<title>Tech Doc · Receipt</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f4,#0e0e10);--card:light-dark(#fff,#19191c);--ink:light-dark(#111,#f1f1f3);--mute:light-dark(#5d5f66,#a0a2aa);--line:light-dark(#dedfe3,#2d2e33);--acc:light-dark(#c62127,#ff4d55);--err:light-dark(#b3141b,#ff8a8f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{background:#080808;color:#fff;padding:18px 16px 58px;border-bottom:4px solid #c62127}
+.brand{display:flex;align-items:center;gap:12px;max-width:520px;margin:0 auto}
+.brand img{width:56px;height:56px;border-radius:12px}
+.brand b{font-family:Archivo,sans-serif;font-size:26px;font-weight:800;line-height:1}
+.brand b span{color:#e2343b}
+.brand b i{font-style:normal;font-size:.5em;font-weight:700;color:#e2343b;margin-left:6px;vertical-align:middle}
+.brand small{display:block;font-size:13px;opacity:.75;margin-top:3px}
+.wrap{max-width:520px;margin:-40px auto 0;padding:0 14px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:20px 18px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+.in{width:100%;min-height:48px;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border:0;border-radius:14px;font-weight:600;font-size:16px;cursor:pointer;text-decoration:none;margin-top:12px}
+.go{background:var(--acc);color:#fff}
+.err{color:var(--err);font-size:14px;margin:10px 0 0}
+.who{color:var(--mute);font-size:15px;margin:0}
+.due{font-family:Archivo,sans-serif;font-size:52px;line-height:1.05;margin:6px 0 2px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 6px}
+.pp{background:#ffc439;color:#111}.ca{background:#00d64f;color:#fff}.vm{background:#008cff;color:#fff}
+.note{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:14px;font-size:14px}
+.note b{font-family:Archivo,sans-serif;font-size:18px;white-space:nowrap}
+.note button{margin-left:auto;min-height:40px;border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;font-weight:600;cursor:pointer}
+.ok{font-size:20px;font-weight:600;margin:10px 0 0}
+.fine{color:var(--mute);font-size:13px;margin:14px 0 0}
+.link{background:none;border:0;color:var(--acc);font-weight:600;cursor:pointer;padding:10px 0 0;font-size:15px}
+.steps{list-style:none;margin:16px 0 4px;padding:0}
+.steps li{position:relative;padding:0 0 18px 34px;color:var(--mute);font-weight:500}
+.steps li::before{content:"";position:absolute;left:6px;top:4px;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);background:var(--card)}
+.steps li::after{content:"";position:absolute;left:13px;top:22px;bottom:2px;width:2px;background:var(--line)}
+.steps li:last-child::after{display:none}
+.steps li.done{color:var(--ink)}
+.steps li.done::before{background:var(--acc);border-color:var(--acc)}
+.steps li.done::after{background:var(--acc)}
+.steps li.now{color:var(--ink);font-weight:700}
+.steps li.now::before{background:var(--card);border:4px solid var(--acc)}
+.steps li small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.stat{display:inline-block;background:var(--acc);color:#fff;font-weight:700;font-size:15px;padding:4px 12px;border-radius:999px;margin:8px 0 4px}
+.box{background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:15px}
+.box b{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.box address{font-style:normal;white-space:pre-line;font-weight:600}
+.sec2{background:var(--card);border:1.5px solid var(--line);color:var(--ink)}
+.rc{width:100%;border-collapse:collapse;margin:14px 0 4px;font-size:15px}
+.rc td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.rc td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+.rc tr.tot td{font-weight:700;font-size:18px;border-bottom:2px solid var(--ink)}
+.rhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 6px}
+.rhead h2{font-size:24px}
+.paid{display:inline-block;background:#15803d;color:#fff;font-weight:700;font-size:14px;padding:3px 10px;border-radius:999px}
+.warr{border-left:4px solid var(--acc)}
+@media print{:root{color-scheme:light}body{background:#fff}.top{padding:14px 16px}.wrap{margin:0 auto}.card{box-shadow:none;border:0}.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><img src="data:image/jpeg;base64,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" alt="Tech Doc logo"><div><b>Tech Doc<i>LLC</i></b><small>Repair receipt</small></div></div></header>
+<main class="wrap">
+<form class="card" id="find" novalidate>
+<h2>Your receipt</h2>
+<label for="t">Ticket number</label>
+<input class="in" id="t" placeholder="TD-1001" autocapitalize="characters" autocomplete="off" maxlength="20">
+<label for="p">Phone number you booked with</label>
+<input class="in" id="p" type="tel" inputmode="tel" autocomplete="tel" maxlength="30">
+<p class="err" id="err" role="alert"></p>
+<button class="btn go" id="look">Show receipt</button>
+</form>
+<section class="card" id="res" hidden aria-live="polite"></section>
+</main>
+<script>
+{
+const API = 'https://script.google.com/macros/s/AKfycbxyoqbKOHuMpFFJe36L-oJpsm1TIsGSKSdEGqqRCS0RTQ0rkmxWmwOB0BdC7NIu7t7r/exec';
+const chain = (ok, fail) => new Proxy({}, { get: (_, k) => {
+  if (k === 'withSuccessHandler') return f => chain(f, fail);
+  if (k === 'withFailureHandler') return f => chain(ok, f);
+  return (...args) => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: k, args }) })
+    .then(r => r.json())
+    .then(j => { if (j.error) throw new Error(j.error); if (ok) ok(j.result); })
+    .catch(e => { if (fail) fail(e); });
+} });
+window.google = { script: { run: chain(null, null), url: { getLocation: cb => cb({ parameter: Object.fromEntries(new URLSearchParams(location.search)) }) } } };
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + Number(n || 0).toFixed(2);
+const toDate = iso => { const p = String(iso).split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+const fmtDay = iso => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? toDate(iso.slice(0, 10)).toLocaleDateString(undefined, { month:'long', day:'numeric', year:'numeric' }) : (iso || '');
+const params = new URLSearchParams(location.search);
+if (params.get('t')) $('t').value = params.get('t');
+try { const saved = JSON.parse(localStorage.getItem('td_track') || 'null'); if (saved && (!params.get('t') || saved.t === params.get('t').toUpperCase())) { $('t').value = saved.t; $('p').value = saved.p; } } catch (e) {}
+
+function show(x){
+  const row = (k, v, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${k}</td><td>${v}</td></tr>`;
+  const net = Math.round((x.total - (x.cashOff || 0)) * 100) / 100;
+  let h = `<div class="rhead"><div><h2>Receipt</h2><p class="sub">${esc(x.ticket)} · ${esc(fmtDay(x.date))}</p></div>${x.due <= 0 && x.paid > 0 ? '<span class="paid">PAID</span>' : ''}</div>`;
+  h += `<p style="margin:0">${esc(x.name)}<br><span class="sub">${esc(x.system)}${x.model ? ' ' + esc(x.model) : ''}${x.serial ? ' · S/N ' + esc(x.serial) : ''}</span></p>`;
+  h += '<table class="rc">';
+  h += row(esc(x.work || x.issues || 'Repair'), '');
+  if (x.itemized) {
+    h += row('Labor', money(x.labor)) + row('Parts', money(x.parts));
+    h += row('Sales tax' + (x.taxNote ? ' <span class="sub">(' + esc(x.taxNote) + ')</span>' : x.tax ? ' <span class="sub">(8% on parts)</span>' : ''), money(x.tax));
+  }
+  if (x.cashOff) h += row('Subtotal', money(x.total)) + row('Cash discount <span class="sub">(' + esc(x.cashPct) + '%)</span>', '−' + money(x.cashOff));
+  h += row('Total', money(net), 'tot');
+  h += row('Paid' + (x.paidVia ? ' · ' + esc(x.paidVia) : '') + (x.paidOn ? ' · ' + esc(fmtDay(x.paidOn)) : ''), money(x.paid));
+  if (x.due > 0) h += row('<b>Balance due</b>', '<b>' + money(x.due) + '</b>');
+  h += '</table>';
+  if (x.warrantyUntil) h += `<div class="box warr"><b>Repair warranty</b>${esc(x.warrantyDays)}-day warranty on this repair, good through <strong>${esc(fmtDay(x.warrantyUntil))}</strong>. Covers the work we did. Void if the console is opened, tampered with or repaired by anyone else. Doesn't cover new problems, drops or liquid damage.</div>`;
+  h += `<p class="fine">${esc(x.shop.name)} · ${esc(x.shop.address)} · ${esc(x.shop.phone)} · ${esc(x.shop.email)}<br>Thank you for your business!</p>`;
+  h += '<div class="noprint">' + (x.due > 0 ? `<a class="btn go" href="pay.html?t=${encodeURIComponent(x.ticket)}">Pay ${money(x.due)}</a>` : '') + '<button type="button" class="btn sec2" id="print">Print or save as PDF</button><a class="link" href="track.html?t=' + encodeURIComponent(x.ticket) + '">Back to repair status</a></div>';
+  $('res').innerHTML = h; $('res').hidden = false; $('find').hidden = true;
+}
+$('res').addEventListener('click', e => { if (e.target.id === 'print') window.print(); });
+
+function lookup(){
+  const t = $('t').value.trim(), p = $('p').value;
+  if (!t) return $('err').textContent = 'Enter your ticket number.';
+  if (p.replace(/\D/g, '').length < 7) return $('err').textContent = 'Enter the phone number you booked with.';
+  $('err').textContent = ''; const b = $('look'); b.disabled = true; b.textContent = 'Loading…';
+  const done = () => { b.disabled = false; b.textContent = 'Show receipt'; };
+  const ok = x => { done(); try { localStorage.setItem('td_track', JSON.stringify({ t: x.ticket, p: p })); } catch (e) {} show(x); };
+  const fail = er => { done(); $('err').textContent = (er && er.message || 'Something went wrong.').replace(/^Error:\s*/, ''); };
+  google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getReceipt(t, p);
+}
+$('find').addEventListener('submit', e => { e.preventDefault(); lookup(); });
+if ($('t').value && $('p').value) lookup();
+}
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
