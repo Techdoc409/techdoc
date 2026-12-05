@@ -92,6 +92,13 @@ textarea.in{min-height:110px;resize:vertical}
 <span class="sec">Reported issue</span><h2>What's going on with it?</h2>
 <p class="note">Check all that apply.</p>
 <div class="chips" id="issues"></div>
+<p class="note" style="margin-top:18px">A few quick questions. They help us diagnose it and protect your repair.</p>
+<label class="f">Has it been opened or repaired before?</label>
+<div class="chips" role="radiogroup" aria-label="Has it been opened or repaired before?"><label class="chip"><input type="radio" name="opened" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="opened" value="No"><span>No</span></label><label class="chip"><input type="radio" name="opened" value="Not sure"><span>Not sure</span></label></div>
+<label class="f">Any chance of liquid damage?</label>
+<div class="chips" role="radiogroup" aria-label="Any chance of liquid damage?"><label class="chip"><input type="radio" name="liquid" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="liquid" value="No"><span>No</span></label><label class="chip"><input type="radio" name="liquid" value="Not sure"><span>Not sure</span></label></div>
+<label class="f">Has it been dropped?</label>
+<div class="chips" role="radiogroup" aria-label="Has it been dropped?"><label class="chip"><input type="radio" name="dropped" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="dropped" value="No"><span>No</span></label><label class="chip"><input type="radio" name="dropped" value="Not sure"><span>Not sure</span></label></div>
 <label class="f" for="details">Describe the problem <em>(optional)</em></label>
 <textarea class="in" id="details" maxlength="1500" placeholder="When did it start? Was it dropped, moved or near liquid? Anything you've already tried?"></textarea>
 <style>
@@ -461,7 +468,7 @@ $('f').addEventListener('submit', e => {
   const form = {
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
-    issues:all('issue'), details:$('details').value, agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
+    issues:all('issue'), details:$('details').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
     date:pick.date, time:pick.time,
     photos: pics,
     method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value
