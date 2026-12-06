@@ -369,7 +369,7 @@ function salesHtml(d){
   h += '<div class="sbox"><h3>Recent sales</h3>' + (d.recent.length ? '<table class="stbl"><tr><th>Date</th><th>Customer</th><th>Paid via</th><th>Total</th></tr>'
     + d.recent.map(r => `<tr><td>${esc(r.date.slice(5))}</td><td style="white-space:normal">${esc(r.name)} <small style="color:var(--mute)">${esc(r.ticket)}</small>${r.check ? `<span class="schk">${esc(r.check)}</span>` : ''}</td><td>${esc(r.via)}</td><td>${esc(r.total)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">Nothing yet.</p>') + '</div>';
   if (d.toCheck && d.toCheck.length) h += '<div class="sbox" style="border-color:#e2343b"><h3>Payments to check</h3><p class="msg" style="text-align:left;padding:0 0 6px">These came in but couldn\u2019t be matched to a ticket. Open the right ticket and mark it paid.</p><table class="stbl">'
-    + d.toCheck.map(p => `<tr><td style="white-space:normal">${esc(p.from || 'Unknown')} <small style="color:var(--mute)">${esc(p.app)} · ${esc(p.when.slice(5, 10))}</small><span class="schk">${esc(p.note)}</span></td><td>${esc(p.amount)}</td></tr>`).join('') + '</table></div>';
+    + d.toCheck.map(p => `<tr><td style="white-space:normal">${esc(p.from || 'Unknown')} <small style="color:var(--mute)">${esc(p.app)} · ${esc(p.when.slice(5, 10))}</small><span class="schk">${esc(p.note)}</span></td><td>${esc(p.amount)}<br><button type="button" class="nb" data-dp="${esc(p.row)}" style="min-height:34px;padding:0 10px;margin-top:6px;font-size:13px">Remove</button></td></tr>`).join('') + '</table></div>';
   h += `<a class="slink" href="${esc(d.url)}" target="_blank" rel="noopener">Open full tracker in Google Sheets</a>`;
   h += '<p class="msg" style="text-align:left;padding:0 2px 20px">Type payment-app fees and sales outside a repair (like a console you sell) in the Google Sheet. They show up here too.</p>';
   return h;
@@ -640,6 +640,12 @@ function askCash(r){
   $('cashAsk').hidden = false; $('caNo').focus();
 }
 $('caNo').addEventListener('click', () => { $('cashAsk').hidden = true; });
+$('view').addEventListener('click', e => {
+  const b = e.target.closest('[data-dp]'); if (!b) return;
+  b.disabled = true; b.textContent = 'Removing\u2026';
+  gs.run.withSuccessHandler(() => { toast('Removed'); loadSales(); })
+    .withFailureHandler(er => { b.disabled = false; b.textContent = 'Remove'; toast('Not removed: ' + (er && er.message || 'error')); }).dismissPayment(b.dataset.dp);
+});
 
 $('save').addEventListener('click', () => {
   const ch = collect();
