@@ -215,10 +215,11 @@ textarea.in{min-height:80px;resize:vertical}
 .lb[hidden]{display:none}
 .lb img{max-width:100%;max-height:78vh;border-radius:8px}
 .lb p{color:#ccc;margin:0;font-size:14px}
-.lbacts{display:flex;gap:10px}
+.lbacts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.phg i{position:absolute;right:4px;top:4px;background:var(--acc);color:#fff;font-size:10px;font-style:normal;font-weight:700;padding:1px 6px;border-radius:6px}
 .lbacts button{min-height:46px;border-radius:12px;padding:0 18px;font-weight:700;cursor:pointer}
 </style>
-<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo"><img id="lbImg" alt=""><p id="lbCap"></p><div class="lbacts"><button type="button" class="nb" id="lbClose">Close</button><button type="button" class="cdel" id="lbDel">Delete photo</button></div></div>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo"><img id="lbImg" alt=""><p id="lbCap"></p><div class="lbacts"><button type="button" class="nb" id="lbClose">Close</button><button type="button" class="nb" id="lbShow" hidden>Show customer</button><button type="button" class="cdel" id="lbDel">Delete photo</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -454,7 +455,7 @@ function loadPhotos(t){
   gs.run.withSuccessHandler(list => {
     if (!cur || cur.Ticket !== t || !g()) return;
     photos = list || [];
-    g().innerHTML = photos.length ? photos.map((p, i) => `<button type="button" data-ph="${i}"><img src="${esc(p.data)}" alt="${esc(p.who)} photo"><small>${esc(p.who)}</small></button>`).join('') : '<p class="msg" style="padding:4px 0;text-align:left">No photos yet.</p>';
+    g().innerHTML = photos.length ? photos.map((p, i) => `<button type="button" data-ph="${i}"><img src="${esc(p.data)}" alt="${esc(p.who)} photo"><small>${esc(p.who)}</small>${p.shown ? '<i>Customer sees</i>' : ''}</button>`).join('') : '<p class="msg" style="padding:4px 0;text-align:left">No photos yet.</p>';
   }).withFailureHandler(e => { if (g()) g().innerHTML = '<p class="msg" style="padding:4px 0;text-align:left">Couldn\'t load photos: ' + esc(e && e.message || 'error') + '</p>'; }).getPhotos(t);
 }
 function shrink(file){
@@ -489,9 +490,22 @@ $('pb').addEventListener('click', e => {
   const p = photos[+b.dataset.ph]; if (!p) return;
   $('lbImg').src = p.data; $('lbCap').textContent = p.who + ' photo \u00b7 ' + p.date;
   $('lbDel').hidden = !canEdit; $('lbDel').onclick = () => askPhotoDelete(p);
+  const sb = $('lbShow'); sb.hidden = !canEdit || p.who !== 'Shop'; sb.disabled = false;
+  sb.textContent = p.shown ? 'Hide from customer' : 'Show customer';
+  sb.onclick = () => togglePhoto(p);
   $('lb').hidden = false; $('lbClose').focus();
 });
 $('lbClose').addEventListener('click', () => { $('lb').hidden = true; });
+function togglePhoto(p){
+  const t = cur && cur.Ticket; if (!t) return;
+  const b = $('lbShow'); b.disabled = true;
+  gs.run.withSuccessHandler(r => {
+    b.disabled = false; p.shown = !!(r && r.shown);
+    b.textContent = p.shown ? 'Hide from customer' : 'Show customer';
+    toast(p.shown ? 'Customer can now see this photo' : 'Photo hidden from customer');
+    if (cur && cur.Ticket === t) loadPhotos(t);
+  }).withFailureHandler(er => { b.disabled = false; toast('Not changed: ' + (er && er.message || 'error')); }).setPhotoShown(t, p.id, !p.shown);
+}
 function askPhotoDelete(p){
   const t = cur && cur.Ticket; if (!t) return;
   $('cfmT').textContent = 'Delete photo?';
