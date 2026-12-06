@@ -130,8 +130,8 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .sbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
 .sbox h3{margin:0 0 8px;font-size:15px}
-.stbl{width:100%;border-collapse:collapse;font-size:14px}
-.stbl th,.stbl td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.stbl{width:100%;border-collapse:collapse;font-size:13px}
+.stbl th,.stbl td{padding:7px 3px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .stbl th:first-child,.stbl td:first-child{text-align:left}
 .stbl th{color:var(--mute);font-weight:600;font-size:12px}
 .stbl tr.tot td{font-weight:700;border-bottom:0}
@@ -357,11 +357,11 @@ function render(){
 function salesHtml(d){
   const m = v => '$' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits:2, maximumFractionDigits:2 });
   const Y = d.total;
-  let h = `<div class="day-h"><span>Sales ${esc(d.year)}</span><span>updates every time you save a ticket</span></div>`;
+  let h = `<div class="day-h"><span>Sales ${esc(d.year)}</span><span>auto-updates</span></div>`;
   h += '<div class="stats money">' + [[m(Y.total), 'collected this year'], [m(Y.tax), 'sales tax to send ND'], [m(Y.cash), 'cash'], [m(Y.digital), 'digital (apps & card)']]
     .map(s => `<div class="stat"><b>${s[0]}</b><span>${esc(s[1])}</span></div>`).join('') + '</div>';
-  h += '<div class="sbox"><h3>By quarter (for your ND sales tax return)</h3><table class="stbl"><tr><th></th><th>Sales before tax</th><th>Labor (not taxed)</th><th>Parts (taxed)</th><th>Tax</th></tr>'
-    + d.quarters.concat([Object.assign({}, Y, { name: 'Year' })]).map((q, i) => `<tr${i === 4 ? ' class="tot"' : ''}><td>${esc(q.name.replace(/ \(.*\)/, ''))}</td><td>${m(q.before)}</td><td>${m(q.labor)}</td><td>${m(q.parts)}</td><td>${m(q.tax)}</td></tr>`).join('') + '</table></div>';
+  h += '<div class="sbox"><h3>By quarter (for your ND sales tax return)</h3><table class="stbl"><tr><th></th><th>Before tax</th><th>Labor</th><th>Parts</th><th>Tax</th></tr>'
+    + '<tr><th></th><th></th><th>not taxed</th><th>taxed</th><th></th></tr>' + d.quarters.concat([Object.assign({}, Y, { name: 'Year' })]).map((q, i) => `<tr${i === 4 ? ' class="tot"' : ''}><td>${esc(q.name.replace(/ \(.*\)/, ''))}</td><td>${m(q.before)}</td><td>${m(q.labor)}</td><td>${m(q.parts)}</td><td>${m(q.tax)}</td></tr>`).join('') + '</table></div>';
   const ms = d.months.filter(x => x.total || x.fees);
   h += '<div class="sbox"><h3>By month</h3>' + (ms.length ? '<table class="stbl"><tr><th></th><th>Total</th><th>Cash</th><th>Digital</th><th>Tax</th></tr>'
     + ms.map(x => `<tr><td>${esc(x.name.slice(0, 3))}</td><td>${m(x.total)}</td><td>${m(x.cash)}</td><td>${m(x.digital)}</td><td>${m(x.tax)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">No sales yet this year.</p>') + '</div>';
