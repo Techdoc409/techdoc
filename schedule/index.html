@@ -450,12 +450,13 @@ $('cfmNo').addEventListener('click', () => { $('cfm').hidden = true; closeSwipes
 $('cfm').addEventListener('click', e => { if (e.target.id === 'cfm') { $('cfm').hidden = true; closeSwipes(); } });
 /* photos */
 let photos = [];
+const phLabel = p => p.who === 'Shop' ? 'Tech supplied' : 'Customer supplied';
 function loadPhotos(t){
   const g = () => $('phg');
   gs.run.withSuccessHandler(list => {
     if (!cur || cur.Ticket !== t || !g()) return;
     photos = list || [];
-    g().innerHTML = photos.length ? photos.map((p, i) => `<button type="button" data-ph="${i}"><img src="${esc(p.data)}" alt="${esc(p.who)} photo"><small>${esc(p.who)}</small>${p.shown ? '<i>Customer sees</i>' : ''}</button>`).join('') : '<p class="msg" style="padding:4px 0;text-align:left">No photos yet.</p>';
+    g().innerHTML = photos.length ? photos.map((p, i) => `<button type="button" data-ph="${i}"><img src="${esc(p.data)}" alt="${esc(phLabel(p))} photo"><small>${esc(phLabel(p))}</small>${p.shown ? '<i>Customer sees</i>' : ''}</button>`).join('') : '<p class="msg" style="padding:4px 0;text-align:left">No photos yet.</p>';
   }).withFailureHandler(e => { if (g()) g().innerHTML = '<p class="msg" style="padding:4px 0;text-align:left">Couldn\'t load photos: ' + esc(e && e.message || 'error') + '</p>'; }).getPhotos(t);
 }
 function shrink(file){
@@ -488,7 +489,7 @@ $('pb').addEventListener('change', async e => {
 $('pb').addEventListener('click', e => {
   const b = e.target.closest('[data-ph]'); if (!b) return;
   const p = photos[+b.dataset.ph]; if (!p) return;
-  $('lbImg').src = p.data; $('lbCap').textContent = p.who + ' photo \u00b7 ' + p.date;
+  $('lbImg').src = p.data; $('lbCap').textContent = phLabel(p) + ' photo \u00b7 ' + p.date;
   $('lbDel').hidden = !canEdit; $('lbDel').onclick = () => askPhotoDelete(p);
   const sb = $('lbShow'); sb.hidden = !canEdit || p.who !== 'Shop'; sb.disabled = false;
   sb.textContent = p.shown ? 'Hide from customer' : 'Show customer';
@@ -509,7 +510,7 @@ function togglePhoto(p){
 function askPhotoDelete(p){
   const t = cur && cur.Ticket; if (!t) return;
   $('cfmT').textContent = 'Delete photo?';
-  $('cfmP').textContent = 'This ' + p.who.toLowerCase() + ' photo will be moved to the trash in your Google Drive.';
+  $('cfmP').textContent = 'This ' + phLabel(p).toLowerCase() + ' photo will be moved to the trash in your Google Drive.';
   $('cfm').hidden = false; $('cfmNo').focus();
   $('cfmYes').onclick = () => {
     const b = $('cfmYes'); b.disabled = true;
