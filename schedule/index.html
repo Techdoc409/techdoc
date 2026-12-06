@@ -120,6 +120,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <button role="tab" data-v="week">Week</button>
 <button role="tab" data-v="shop">In shop</button>
 <button role="tab" data-v="done">Completed</button>
+<button role="tab" data-v="sales">Sales</button>
 <button role="tab" data-v="search">Search</button>
 </nav>
 </header>
@@ -127,6 +128,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 <style>
 main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.sbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.sbox h3{margin:0 0 8px;font-size:15px}
+.stbl{width:100%;border-collapse:collapse;font-size:14px}
+.stbl th,.stbl td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.stbl th:first-child,.stbl td:first-child{text-align:left}
+.stbl th{color:var(--mute);font-weight:600;font-size:12px}
+.stbl tr.tot td{font-weight:700;border-bottom:0}
+.money .stat b{font-size:21px}
+.schk{color:#e2343b;font-size:12px;display:block;white-space:normal}
+.slink{display:block;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);color:inherit;font-weight:700;text-decoration:none;margin:4px 0 14px}
 @media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.stat{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
@@ -312,6 +323,9 @@ function render(){
       if (list.length) h += `<div class="day-h"><span>${esc(s)}</span><span>${list.length}</span></div>` + list.map(card).join('');
     });
     if (!h) h = '<div class="empty">No consoles in the shop right now.</div>';
+  } else if (view === 'sales') {
+    h = '<div class="empty">Loading sales\u2026</div>';
+    setTimeout(loadSales, 0);
   } else if (view === 'done') {
     const amt = r => num(r['Paid $']) > 0 ? num(r['Paid $']) : Math.max(0, num(r['Quoted to customer $']) - num(r['Cash discount $']));
     const when = r => String(r['Completed on'] || r['Paid on'] || r['Drop-off date'] || '');
@@ -339,6 +353,28 @@ function render(){
   if (view === 'search') { const i = $('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
+/* sales */
+function salesHtml(d){
+  const m = v => '$' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits:2, maximumFractionDigits:2 });
+  const Y = d.total;
+  let h = `<div class="day-h"><span>Sales ${esc(d.year)}</span><span>updates every time you save a ticket</span></div>`;
+  h += '<div class="stats money">' + [[m(Y.total), 'collected this year'], [m(Y.tax), 'sales tax to send ND'], [m(Y.cash), 'cash'], [m(Y.digital), 'digital (apps & card)']]
+    .map(s => `<div class="stat"><b>${s[0]}</b><span>${esc(s[1])}</span></div>`).join('') + '</div>';
+  h += '<div class="sbox"><h3>By quarter (for your ND sales tax return)</h3><table class="stbl"><tr><th></th><th>Sales before tax</th><th>Labor (not taxed)</th><th>Parts (taxed)</th><th>Tax</th></tr>'
+    + d.quarters.concat([Object.assign({}, Y, { name: 'Year' })]).map((q, i) => `<tr${i === 4 ? ' class="tot"' : ''}><td>${esc(q.name.replace(/ \(.*\)/, ''))}</td><td>${m(q.before)}</td><td>${m(q.labor)}</td><td>${m(q.parts)}</td><td>${m(q.tax)}</td></tr>`).join('') + '</table></div>';
+  const ms = d.months.filter(x => x.total || x.fees);
+  h += '<div class="sbox"><h3>By month</h3>' + (ms.length ? '<table class="stbl"><tr><th></th><th>Total</th><th>Cash</th><th>Digital</th><th>Tax</th></tr>'
+    + ms.map(x => `<tr><td>${esc(x.name.slice(0, 3))}</td><td>${m(x.total)}</td><td>${m(x.cash)}</td><td>${m(x.digital)}</td><td>${m(x.tax)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">No sales yet this year.</p>') + '</div>';
+  h += '<div class="sbox"><h3>Recent sales</h3>' + (d.recent.length ? '<table class="stbl"><tr><th>Date</th><th>Customer</th><th>Paid via</th><th>Total</th></tr>'
+    + d.recent.map(r => `<tr><td>${esc(r.date.slice(5))}</td><td style="white-space:normal">${esc(r.name)} <small style="color:var(--mute)">${esc(r.ticket)}</small>${r.check ? `<span class="schk">${esc(r.check)}</span>` : ''}</td><td>${esc(r.via)}</td><td>${esc(r.total)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">Nothing yet.</p>') + '</div>';
+  h += `<a class="slink" href="${esc(d.url)}" target="_blank" rel="noopener">Open full tracker in Google Sheets</a>`;
+  h += '<p class="msg" style="text-align:left;padding:0 2px 20px">Type payment-app fees and sales outside a repair (like a console you sell) in the Google Sheet. They show up here too.</p>';
+  return h;
+}
+function loadSales(){
+  gs.run.withSuccessHandler(d => { if (view === 'sales') $('view').innerHTML = salesHtml(d); })
+    .withFailureHandler(e => { if (view === 'sales') $('view').innerHTML = '<div class="empty">' + esc((e && e.message) || 'Could not load sales.') + '</div>'; }).getSales();
+}
 $('stats').addEventListener('click', e => {
   const b = e.target.closest('[data-sv]'); if (!b) return;
   const t = document.querySelector('.tabs [data-v="' + b.dataset.sv + '"]'); if (t) t.click();
