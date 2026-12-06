@@ -149,6 +149,7 @@ function show(r){
 }
 
 let phList = [];
+const phLabel = p => p.who === 'You' ? 'Customer supplied' : 'Tech supplied';
 function loadPhotos(){
   if (!live || !lastT || !$('phBox')) return;
   const t = lastT;
@@ -156,14 +157,14 @@ function loadPhotos(){
     const box = $('phBox');
     if (t !== lastT || !box || !list || !list.length) return;
     phList = list;
-    box.innerHTML = '<div class="box"><b>Repair photos</b><div class="phg">' + list.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo ${i + 1}"><img src="${esc(p.data)}" alt=""><small>${esc(p.who)}</small></button>`).join('') + '</div></div>';
+    box.innerHTML = '<div class="box"><b>Repair photos</b><div class="phg">' + list.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo ${i + 1}"><img src="${esc(p.data)}" alt=""><small>${esc(phLabel(p))}</small></button>`).join('') + '</div></div>';
   }).withFailureHandler(() => {}).getRepairPhotos(lastT, lastP);
 }
 function openPhoto(i){
   const p = phList[i]; if (!p) return;
   const d = document.createElement('div');
   d.className = 'plb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
-  d.innerHTML = `<img src="${esc(p.data)}" alt="Repair photo"><p>${esc(p.who)} photo · ${esc(fmtDay(p.date.slice(0, 10)))}</p><button type="button">Close</button>`;
+  d.innerHTML = `<img src="${esc(p.data)}" alt="Repair photo"><p>${esc(phLabel(p))} photo · ${esc(fmtDay(p.date.slice(0, 10)))}</p><button type="button">Close</button>`;
   d.addEventListener('click', () => d.remove());
   document.body.appendChild(d); d.querySelector('button').focus();
 }
