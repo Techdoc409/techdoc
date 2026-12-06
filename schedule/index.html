@@ -230,12 +230,12 @@ const live = true;
 const SHOP = ['Checked in','Diagnosing','Waiting on approval','Approved','Waiting on parts','In repair','Testing','Ready for pickup'];
 const WARRANTY_DAYS = 60;
 const digits10 = p => String(p || '').replace(/\D/g, '').slice(-10);
-const estMsg = (r, amt) => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. The estimate for your ' + r.System + ' repair (' + r.Ticket + ') is $' + num(amt).toFixed(2) + ' ($' + (num(amt) * 0.97).toFixed(2) + ' if you pay cash). Review it and tap Approve or Decline here: ' + TRACK_URL + encodeURIComponent(r.Ticket);
+const estMsg = (r, amt) => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. The estimate for your ' + r.System + ' repair (' + r.Ticket + ') is $' + num(amt).toFixed(2) + ' ($' + (num(amt) * 0.97).toFixed(2) + ' if you pay cash). Approve it here, then pay online right away or when you pick it up: ' + TRACK_URL + encodeURIComponent(r.Ticket);
 const warrantyEnd = r => { const d = r['Completed on']; if (!/^\d{4}-\d{2}-\d{2}/.test(d || '') || !['Picked up','Shipped back'].includes(r.Status) || /^Declined/.test(r['Estimate response'] || '')) return ''; return addDays(d.slice(0, 10), WARRANTY_DAYS); };
 const CLOSED = ['Picked up','Shipped back','Estimate declined','Cancelled','No-show'];
 const COND = ['Clean / good','Scratches / scuffs','Dents / cracks','Port damage visible','Possible liquid','Prior repair / opened','Missing screws / parts','Data loss risk disclosed'];
 const SLOTS = (() => { const a = []; for (let m = 9 * 60; m <= 19 * 60; m += 15) a.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return a; })();
-const PAY_URL = 'https://techdoc409.github.io/techdoc/pay.html?t=';
+const PAY_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';   // one link: status, estimate approval, photos and payment
 const TRACK_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';
 const isShip = r => r['How arriving'] === 'Ship in' || r.Time === 'Mail-in';
 const trackMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Check on your ' + r.System + ' repair (' + r.Ticket + ') anytime: ' + TRACK_URL + encodeURIComponent(r.Ticket);
@@ -246,7 +246,7 @@ const TAX_RATE = 0.08, CASH_PCT = 3, RECEIPT_URL = 'https://techdoc409.github.io
 const outOfState = r => { if (r['How arriving'] !== 'Ship in') return false; const m = /,\s*([A-Za-z .]+?)\s+\d{5}(-\d{4})?\s*$/.exec(r['Return address'] || ''); if (!m) return false; const st = m[1].trim().toLowerCase(); return st !== 'nd' && st !== 'north dakota'; };
 const calc = (r, labor, parts) => { const tax = outOfState(r) ? 0 : Math.round(parts * TAX_RATE * 100) / 100; return { tax, total: Math.round((labor + parts + tax) * 100) / 100 }; };
 const receiptMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', thanks for choosing Tech Doc LLC! Here is your receipt for ' + r.Ticket + ': ' + RECEIPT_URL + encodeURIComponent(r.Ticket);
-const payMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Your ' + r.System + ' (' + r.Ticket + ') is ready. Total: $' + num(r['Quoted to customer $']).toFixed(2) + ' ($' + (num(r['Quoted to customer $']) * 0.97).toFixed(2) + ' if you pay cash at pickup). Or pay online here: ' + PAY_URL + encodeURIComponent(r.Ticket);
+const payMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Your ' + r.System + ' (' + r.Ticket + ') is ready. Total: $' + num(r['Quoted to customer $']).toFixed(2) + ' ($' + (num(r['Quoted to customer $']) * 0.97).toFixed(2) + ' if you pay cash at pickup). Or pay online and see your repair details here: ' + PAY_URL + encodeURIComponent(r.Ticket);
 let rows = [], statuses = [], today = '', view = 'day', day = '', q = '', cur = null, canEdit = true;
 
 const pad = n => String(n).padStart(2,'0');
