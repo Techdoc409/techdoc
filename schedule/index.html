@@ -218,6 +218,7 @@ textarea.in{min-height:80px;resize:vertical}
 .cdel{border:0;background:#c62127;color:#fff}
 .cdel:disabled{opacity:.6}
 </style>
+<div class="cfm" id="cashAsk" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="caT" aria-describedby="caP"><h3 id="caT">Did they pay cash?</h3><p id="caP"></p><div class="cacts"><button type="button" class="nb" id="caNo">Not yet</button><button type="button" class="nb" id="caYes" style="background:#2e7d32;border-color:#2e7d32;color:#fff">Mark cash paid</button></div></div></div>
 <div class="cfm" id="cfm" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP"><h3 id="cfmT">Delete ticket?</h3><p id="cfmP"></p><div class="cacts"><button type="button" class="nb" id="cfmNo">Cancel</button><button type="button" class="cdel" id="cfmYes">Delete</button></div></div></div>
 <style>
 .phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
@@ -367,6 +368,8 @@ function salesHtml(d){
     + ms.map(x => `<tr><td>${esc(x.name.slice(0, 3))}</td><td>${m(x.total)}</td><td>${m(x.cash)}</td><td>${m(x.digital)}</td><td>${m(x.tax)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">No sales yet this year.</p>') + '</div>';
   h += '<div class="sbox"><h3>Recent sales</h3>' + (d.recent.length ? '<table class="stbl"><tr><th>Date</th><th>Customer</th><th>Paid via</th><th>Total</th></tr>'
     + d.recent.map(r => `<tr><td>${esc(r.date.slice(5))}</td><td style="white-space:normal">${esc(r.name)} <small style="color:var(--mute)">${esc(r.ticket)}</small>${r.check ? `<span class="schk">${esc(r.check)}</span>` : ''}</td><td>${esc(r.via)}</td><td>${esc(r.total)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">Nothing yet.</p>') + '</div>';
+  if (d.toCheck && d.toCheck.length) h += '<div class="sbox" style="border-color:#e2343b"><h3>Payments to check</h3><p class="msg" style="text-align:left;padding:0 0 6px">These came in but couldn\u2019t be matched to a ticket. Open the right ticket and mark it paid.</p><table class="stbl">'
+    + d.toCheck.map(p => `<tr><td style="white-space:normal">${esc(p.from || 'Unknown')} <small style="color:var(--mute)">${esc(p.app)} · ${esc(p.when.slice(5, 10))}</small><span class="schk">${esc(p.note)}</span></td><td>${esc(p.amount)}</td></tr>`).join('') + '</table></div>';
   h += `<a class="slink" href="${esc(d.url)}" target="_blank" rel="noopener">Open full tracker in Google Sheets</a>`;
   h += '<p class="msg" style="text-align:left;padding:0 2px 20px">Type payment-app fees and sales outside a repair (like a console you sell) in the Google Sheet. They show up here too.</p>';
   return h;
@@ -614,11 +617,35 @@ $('pb').addEventListener('click', e => {
   setTimeout(() => { window.location.href = 'sms:' + tel + '?&body=' + encodeURIComponent(body); }, 400);
 });
 
+/* cash reminder: a finished repair that isn't marked paid */
+function askCash(r){
+  if (!r || !DONE.includes(r.Status) || isPaid(r)) return;
+  const q = num(r['Quoted to customer $']), paid = num(r['Paid $']);
+  const cashDue = Math.max(0, Math.round((q * (1 - CASH_PCT / 100) - paid) * 100) / 100);
+  const fullDue = Math.max(0, Math.round((q - paid) * 100) / 100);
+  if (!q) {
+    $('caP').textContent = r.Name + ' (' + r.Ticket + ') is marked ' + r.Status.toLowerCase() + ' but has no price. Open the ticket and enter Labor $ and Parts $ so the sale and tax are recorded.';
+    $('caYes').hidden = true;
+  } else {
+    $('caP').textContent = r.Name + ' (' + r.Ticket + ') is marked ' + r.Status.toLowerCase() + ' but isn\u2019t paid yet ($' + fullDue.toFixed(2) + ' due). Cash App, Venmo and PayPal payments are recorded automatically when the payment email arrives. If they paid cash, mark it now: $' + cashDue.toFixed(2) + ' with the ' + CASH_PCT + '% cash discount.';
+    $('caYes').hidden = false;
+    $('caYes').textContent = 'Mark cash paid $' + cashDue.toFixed(2);
+    $('caYes').onclick = () => {
+      const b = $('caYes'); b.disabled = true;
+      gs.run.withSuccessHandler(row => { b.disabled = false; $('cashAsk').hidden = true; const x = rows.find(o => o.Ticket === r.Ticket); if (x) Object.assign(x, row); render(); toast('Cash payment recorded'); })
+        .withFailureHandler(e => { b.disabled = false; toast('Not saved: ' + (e && e.message || 'error')); })
+        .updateBooking(r.Ticket, { 'Paid via': 'Cash', 'Paid $': (paid + cashDue).toFixed(2), 'Paid on': today });
+    };
+  }
+  $('cashAsk').hidden = false; $('caNo').focus();
+}
+$('caNo').addEventListener('click', () => { $('cashAsk').hidden = true; });
+
 $('save').addEventListener('click', () => {
   const ch = collect();
   if (!Object.keys(ch).length) { toast('No changes'); return close(); }
   const b = $('save'); b.disabled = true; b.textContent = 'Saving…';
-  const done = row => { b.disabled = false; b.textContent = 'Save changes'; Object.assign(cur, row); close(); render(); toast('Saved'); };
+  const done = row => { b.disabled = false; b.textContent = 'Save changes'; Object.assign(cur, row); const saved = Object.assign({}, cur); close(); render(); toast('Saved'); askCash(saved); };
   const fail = e => { b.disabled = false; b.textContent = 'Save changes'; toast('Not saved: ' + (e && e.message || 'error')); };
   if (live) gs.run.withSuccessHandler(done).withFailureHandler(fail).updateBooking(cur.Ticket, ch);
   else setTimeout(() => done(Object.assign({}, cur, ch)), 300);
