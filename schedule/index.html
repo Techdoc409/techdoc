@@ -119,13 +119,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 <button role="tab" data-v="day" aria-selected="true">Day</button>
 <button role="tab" data-v="week">Week</button>
 <button role="tab" data-v="shop">In shop</button>
+<button role="tab" data-v="done">Completed</button>
 <button role="tab" data-v="search">Search</button>
 </nav>
 </header>
 
 <style>
 main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+button.stat{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .stat b{display:block;font-family:Archivo,sans-serif;font-size:28px;line-height:1.1}
 .stat span{font-size:13px;color:var(--mute)}
@@ -227,6 +230,7 @@ textarea.in{min-height:80px;resize:vertical}
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = true;
+const DONE = ['Picked up','Shipped back'];
 const SHOP = ['Checked in','Diagnosing','Waiting on approval','Approved','Waiting on parts','In repair','Testing','Ready for pickup'];
 const WARRANTY_DAYS = 60;
 const digits10 = p => String(p || '').replace(/\D/g, '').slice(-10);
@@ -288,8 +292,9 @@ function render(){
   $('stats').innerHTML = [
     [act.filter(r => r['Drop-off date'] === today).length, 'drop-offs today'],
     [rows.filter(r => SHOP.includes(r.Status)).length, 'in the shop'],
-    [rows.filter(r => r.Status === 'Ready for pickup').length, 'ready for pickup']
-  ].map(s => `<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+    [rows.filter(r => r.Status === 'Ready for pickup').length, 'ready for pickup', 'shop'],
+    [rows.filter(r => DONE.includes(r.Status)).length, 'completed repairs', 'done']
+  ].map(s => `<button type="button" class="stat" data-sv="${s[2] || (s[1] === 'drop-offs today' ? 'day' : 'shop')}"><b>${s[0]}</b><span>${s[1]}</span></button>`).join('');
   let h = '';
   if (view === 'day') {
     const list = rows.filter(r => r['Drop-off date'] === day).sort(byWhen);
@@ -307,6 +312,22 @@ function render(){
       if (list.length) h += `<div class="day-h"><span>${esc(s)}</span><span>${list.length}</span></div>` + list.map(card).join('');
     });
     if (!h) h = '<div class="empty">No consoles in the shop right now.</div>';
+  } else if (view === 'done') {
+    const amt = r => num(r['Paid $']) > 0 ? num(r['Paid $']) : Math.max(0, num(r['Quoted to customer $']) - num(r['Cash discount $']));
+    const when = r => String(r['Completed on'] || r['Paid on'] || r['Drop-off date'] || '');
+    const list = rows.filter(r => DONE.includes(r.Status)).sort((a, b) => when(b).localeCompare(when(a)));
+    const money = v => '$' + v.toFixed(2);
+    const mName = m => /^\d{4}-\d{2}$/.test(m) ? new Date(m + '-01T12:00:00').toLocaleDateString(undefined, { month:'long', year:'numeric' }) : 'No date';
+    if (!list.length) h = '<div class="empty">No completed repairs yet.</div>';
+    else {
+      h = `<div class="day-h"><span>All completed repairs</span><span>${list.length} · ${money(list.reduce((s, r) => s + amt(r), 0))}</span></div>`;
+      let mk = null;
+      list.forEach(r => {
+        const m = when(r).slice(0, 7);
+        if (m !== mk) { mk = m; const ml = list.filter(x => when(x).slice(0, 7) === m); h += `<div class="day-h"><span>${esc(mName(m))}</span><span>${ml.length} · ${money(ml.reduce((s, x) => s + amt(x), 0))}</span></div>`; }
+        h += card(r);
+      });
+    }
   } else {
     h = `<input class="q" id="q" type="search" placeholder="Name, phone, ticket or console" value="${esc(q)}" aria-label="Search bookings">`;
     const k = q.trim().toLowerCase(), digits = k.replace(/\D/g, '');
@@ -318,6 +339,10 @@ function render(){
   if (view === 'search') { const i = $('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 
+$('stats').addEventListener('click', e => {
+  const b = e.target.closest('[data-sv]'); if (!b) return;
+  const t = document.querySelector('.tabs [data-v="' + b.dataset.sv + '"]'); if (t) t.click();
+});
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   view = b.dataset.v;
