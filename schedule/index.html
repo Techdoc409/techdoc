@@ -665,6 +665,12 @@ $('save').addEventListener('click', () => {
 });
 
 setInterval(() => { if (!cur && !document.hidden && view !== 'search') load(); }, 120000);
+/* coming back to the app (home-screen app resumed) counts as opening it: refresh and re-check unpaid repairs */
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 60000 && !cur) { askedOnOpen = false; payQueue = []; load(); }
+});
 load();
 }
 </script>
