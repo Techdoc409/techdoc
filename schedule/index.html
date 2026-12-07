@@ -300,6 +300,7 @@ function card(r){
 }
 
 function render(){
+  if (!askedOnOpen && rows.length && canEdit) { askedOnOpen = true; payQueue = rows.filter(r => DONE.includes(r.Status) && !isPaid(r)); setTimeout(nextAsk, 600); }
   const act = rows.filter(r => !['Cancelled','No-show'].includes(r.Status));
   $('stats').innerHTML = [
     [act.filter(r => r['Drop-off date'] === today).length, 'drop-offs today'],
@@ -618,6 +619,8 @@ $('pb').addEventListener('click', e => {
 });
 
 /* payment reminder: a finished repair that isn't marked paid */
+let payQueue = [], askedOnOpen = false;
+function nextAsk(){ if (!$('cashAsk').hidden || cur) return; const r = payQueue.shift(); if (r) askCash(r); }
 function askCash(r){
   if (!r || !DONE.includes(r.Status) || isPaid(r)) return;
   const q = num(r['Quoted to customer $']), paid = num(r['Paid $']);
@@ -636,14 +639,14 @@ function askCash(r){
       const b = e.target.closest('[data-pay]'); if (!b) return;
       $('caOpts').querySelectorAll('button').forEach(x => { x.disabled = true; });
       const via = b.dataset.pay, amt = num(b.dataset.amt);
-      gs.run.withSuccessHandler(row => { $('cashAsk').hidden = true; const x = rows.find(o => o.Ticket === r.Ticket); if (x) Object.assign(x, row); render(); toast(via + ' payment recorded'); })
+      gs.run.withSuccessHandler(row => { $('cashAsk').hidden = true; const x = rows.find(o => o.Ticket === r.Ticket); if (x) Object.assign(x, row); render(); toast(via + ' payment recorded'); setTimeout(nextAsk, 800); })
         .withFailureHandler(er => { $('caOpts').querySelectorAll('button').forEach(x => { x.disabled = false; }); toast('Not saved: ' + (er && er.message || 'error')); })
         .updateBooking(r.Ticket, { 'Paid via': via, 'Paid $': (paid + amt).toFixed(2), 'Paid on': today });
     };
   }
   $('cashAsk').hidden = false; $('caNo').focus();
 }
-$('caNo').addEventListener('click', () => { $('cashAsk').hidden = true; toast('Left unpaid. Digital payments are logged automatically when the email arrives.'); });
+$('caNo').addEventListener('click', () => { $('cashAsk').hidden = true; toast('Left unpaid. Digital payments are logged automatically when the email arrives.'); setTimeout(nextAsk, 800); });
 $('view').addEventListener('click', e => {
   const b = e.target.closest('[data-dp]'); if (!b) return;
   b.disabled = true; b.textContent = 'Removing\u2026';
