@@ -143,7 +143,7 @@ textarea.in{min-height:110px;resize:vertical}
 <span class="sec" id="s3tag">Drop-off</span><h2 id="s3h">How will you get it to us?</h2>
 <div class="how" role="radiogroup" aria-label="How you'll get it to us">
 <label class="chip"><input type="radio" name="method" value="drop" checked><span>Drop it off<small>Pick a day and time</small></span></label>
-<label class="chip"><input type="radio" name="method" value="ship"><span>Ship it to us<small>Mail it in, we ship it back</small></span></label>
+<label class="chip"><input type="radio" name="method" value="ship"><span>Ship it to us<small>Pick a ship date, we ship it back</small></span></label>
 </div>
 <div id="dropPart">
 <div class="month" id="month"></div>
@@ -152,6 +152,8 @@ textarea.in{min-height:110px;resize:vertical}
 <div id="customWrap" hidden><label class="f" for="customTime">Need a different time?</label><select class="in" id="customTime"></select></div>
 </div>
 <div id="shipPart" hidden>
+<label class="f" for="shipDate">What day will you ship it?</label>
+<input class="in" id="shipDate" type="date" style="margin-bottom:12px">
 <div class="shipbox"><b>Ship it to</b><address id="shipTo"></address>
 <ul><li>Pack it well, with padding on all sides.</li><li>Put a note in the box with your ticket number (you'll get it on the next screen).</li><li>Send only the accessories you listed.</li><li>Keep your shipping receipt and tracking number.</li><li>Return shipping is paid by you.</li><li>We're not responsible for damage during shipping either way, so pack carefully and consider insuring your package.</li></ul></div>
 <label class="f" for="shipStreet">Return shipping address</label>
@@ -410,6 +412,7 @@ function check(){
   if (step === 2 && all('issue').includes('Other') && !$('details').value.trim()) return 'Describe the problem so we know what to look at.';
   if (step === 3 && !shipping() && !pick.time) return 'Choose a drop-off time.';
   if (step === 3 && shipping()) {
+    if (!$('shipDate').value) return 'Choose the day you will ship it.';
     if (!$('shipStreet').value.trim()) return 'Enter the street address we should ship it back to.';
     if (!$('shipCity').value.trim() || !$('shipState').value.trim()) return 'Enter the city and state for return shipping.';
     if ($('shipZip').value.replace(/\D/g,'').length < 5) return 'Enter a 5-digit ZIP code.';
@@ -435,7 +438,7 @@ function setMethod(){
   const sh = shipping();
   $('dropPart').hidden = sh; $('shipPart').hidden = !sh;
   $('s3tag').textContent = sh ? 'Shipping' : 'Drop-off';
-  $('shipTo').textContent = shipTo() || "We'll text you our shipping address right after you book.";
+  $('shipDate').min = new Date().toLocaleDateString('en-CA'); $('shipTo').textContent = shipTo() || "We'll text you our shipping address right after you book.";
   $('shipTerm').hidden = !sh;
   $('pinNote').textContent = sh ? "If we need your console's password or PIN, we'll ask you by phone. Please don't enter it here." : "Have your console's password or PIN ready at drop-off. Please don't enter it here.";
   showErr('');
@@ -450,7 +453,7 @@ function renderSum(){
     ['Leaving', left.join(', ') || 'Console only'],
     ['Issues', all('issue').join(', ')],
     ['Photos', pics.length ? pics.length + ' attached' : 'None'],
-    shipping() ? ['Shipping', 'You ship it to us · we return it to ' + retAddr()] : ['Drop-off', pick.date && pick.time ? fmtDay(pick.date) + ', ' + fmtTime(pick.time) : ''],
+    shipping() ? ['Shipping', 'You ship it to us' + ($('shipDate').value ? ' on ' + fmtDay($('shipDate').value) : '') + ' · we return it to ' + retAddr()] : ['Drop-off', pick.date && pick.time ? fmtDay(pick.date) + ', ' + fmtTime(pick.time) : ''],
     ['Contact', $('name').value.trim() + ' · ' + $('phone').value.trim() + ' · ' + val('contact')]
   ];
   $('sum').innerHTML = rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
@@ -477,7 +480,7 @@ $('f').addEventListener('submit', e => {
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
     issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
-    date:pick.date, time:pick.time,
+    date:shipping() ? $('shipDate').value : pick.date, time:pick.time,
     photos: pics,
     method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value
   };
@@ -497,7 +500,7 @@ function finish(r){
   $('f').style.display = 'none';
   $('dTicket').textContent = r.ticket;
   const sh = !!r.ship;
-  $('dWhen').textContent = sh ? 'Ship your console to us' : 'Drop-off ' + fmtDay(r.date) + ' at ' + fmtTime(r.time);
+  $('dWhen').textContent = sh ? 'Ship your console to us' + (r.date ? ' on ' + fmtDay(r.date) : '') : 'Drop-off ' + fmtDay(r.date) + ' at ' + fmtTime(r.time);
   $('dTip').textContent = sh ? 'Put a note with this ticket number inside the box. Send only the accessories you listed.' : 'Give this ticket number at drop-off. Bring only the accessories you listed, and have your password or PIN ready.';
   const to = r.shipTo || shipTo();
   $('dShip').hidden = !sh && !to;
