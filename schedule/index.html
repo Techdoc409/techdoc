@@ -117,6 +117,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <div class="bar1"><img src="../icon-192.png?v=2" alt=""><h1>Tech Doc schedule</h1><button class="icon" id="refresh" aria-label="Refresh">↻</button></div>
 <nav class="tabs" role="tablist">
 <button role="tab" data-v="day" aria-selected="true">Day</button>
+<button role="tab" data-v="up">Upcoming</button>
 <button role="tab" data-v="week">Week</button>
 <button role="tab" data-v="shop">In shop</button>
 <button role="tab" data-v="done">Completed</button>
@@ -301,6 +302,7 @@ function card(r){
   return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button></div>`;
 }
 
+let upRange = 'all';
 function render(){
   if (!askedOnOpen && rows.length && canEdit) { askedOnOpen = true; payQueue = rows.filter(r => DONE.includes(r.Status) && !isPaid(r)); setTimeout(nextAsk, 600); }
   const act = rows.filter(r => !['Cancelled','No-show'].includes(r.Status));
@@ -315,6 +317,19 @@ function render(){
     const list = rows.filter(r => r['Drop-off date'] === day).sort(byWhen);
     h = `<div class="nav"><button class="nb" data-go="-1" aria-label="Previous day">‹</button><h2>${esc(day === today ? 'Today · ' + fmtDay(day) : fmtDay(day, { weekday:'long', month:'short', day:'numeric' }))}</h2><button class="nb" data-go="1" aria-label="Next day">›</button>${day !== today ? '<button class="nb" data-go="0">Today</button>' : ''}</div>`;
     h += list.length ? list.map(card).join('') : '<div class="empty">No drop-offs booked for this day.</div>';
+  } else if (view === 'up') {
+    const lim = upRange === 'week' ? addDays(today, 7) : '9999-12-31';
+    const list = rows.filter(r => { const d = String(r['Drop-off date'] || ''); return d > today && d <= lim && !['Cancelled','No-show'].includes(r.Status) && !DONE.includes(r.Status); }).sort(byWhen);
+    const ship = list.filter(r => r['How arriving'] === 'Ship in').length;
+    h = `<div class="nav" style="gap:8px"><button class="nb" data-up="week"${upRange === 'week' ? ' style="background:#c62127;color:#fff;border-color:#c62127"' : ''}>Next 7 days</button><button class="nb" data-up="all"${upRange === 'all' ? ' style="background:#c62127;color:#fff;border-color:#c62127"' : ''}>All upcoming</button></div>`;
+    h += `<div class="day-h"><span>${list.length} upcoming repair${list.length === 1 ? '' : 's'}</span><span>${ship ? ship + ' shipping in' : ''}</span></div>`;
+    if (!list.length) h += '<div class="empty">No future repairs booked yet.</div>';
+    let dk = null;
+    list.forEach(r => {
+      const d = r['Drop-off date'];
+      if (d !== dk) { dk = d; const n = list.filter(x => x['Drop-off date'] === d).length; h += `<div class="day-h"><span>${esc(d === addDays(today, 1) ? 'Tomorrow · ' + fmtDay(d) : fmtDay(d, { weekday:'long', month:'short', day:'numeric' }))}</span><span>${n} repair${n === 1 ? '' : 's'}</span></div>`; }
+      h += card(r);
+    });
   } else if (view === 'week') {
     for (let i = 0; i < 7; i++) {
       const d = addDays(today, i), list = rows.filter(r => r['Drop-off date'] === d && !['Cancelled','No-show'].includes(r.Status)).sort(byWhen);
@@ -449,6 +464,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
   render();
 });
 $('view').addEventListener('click', e => {
+  const u = e.target.closest('[data-up]'); if (u) { upRange = u.dataset.up; return render(); }
   const g = e.target.closest('[data-go]');
   if (g) { day = g.dataset.go === '0' ? today : addDays(day, +g.dataset.go); return render(); }
   const c = e.target.closest('.card'); if (c) open(c.dataset.t);
