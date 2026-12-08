@@ -245,7 +245,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = true;
 const DONE = ['Picked up','Shipped back'];
-const SHOP = ['Checked in','Diagnosing','Waiting on approval','Approved','Waiting on parts','In repair','Testing','Ready for pickup'];
+const SHOP = ['Checked in','Diagnosing','Waiting on approval','Approved','Waiting on parts','In repair','Testing','Repair complete (pre-shipment)','Ready for pickup'];
 const WARRANTY_DAYS = 60;
 const digits10 = p => String(p || '').replace(/\D/g, '').slice(-10);
 const estMsg = (r, amt) => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. The estimate for your ' + r.System + ' repair (' + r.Ticket + ') is $' + num(amt).toFixed(2) + ' ($' + (num(amt) * 0.97).toFixed(2) + ' if you pay cash). Approve it here, then pay online right away or when you pick it up: ' + TRACK_URL + encodeURIComponent(r.Ticket);
@@ -273,7 +273,7 @@ const toDate = iso => { const p = iso.split('-').map(Number); return new Date(p[
 const addDays = (iso, n) => { const d = toDate(iso); d.setDate(d.getDate() + n); return isoOf(d); };
 const fmtDay = (iso, o) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? toDate(iso).toLocaleDateString(undefined, o || { weekday:'short', month:'short', day:'numeric' }) : iso;
 const fmtTime = t => /^\d{2}:\d{2}$/.test(t) ? ((+t.slice(0,2) % 12) || 12) + ':' + t.slice(3) + (+t.slice(0,2) < 12 ? ' AM' : ' PM') : t;
-const cls = s => s === 'Booked' ? 'booked' : ['Ready for pickup', 'Picked up', 'Shipped back'].includes(s) ? 'ready' : SHOP.includes(s) ? 'work' : 'done';
+const cls = s => s === 'Booked' ? 'booked' : ['Repair complete (pre-shipment)', 'Ready for pickup', 'Picked up', 'Shipped back'].includes(s) ? 'ready' : SHOP.includes(s) ? 'work' : 'done';
 const byWhen = (a, b) => (a['Drop-off date'] + a.Time).localeCompare(b['Drop-off date'] + b.Time);
 
 function mock(){
