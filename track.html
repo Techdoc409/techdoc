@@ -116,7 +116,7 @@ function stages(r){
     { k:['Checked in'], t: shipped ? 'Arrived at the shop' : 'Checked in', s: r.dateIn ? fmtDay(r.dateIn) : '' },
     { k:['Diagnosing','Waiting on approval'], t:'Diagnosing', s: r.status === 'Waiting on approval' ? 'Waiting on your OK — see the estimate below' : '' },
     { k:['Approved','Waiting on parts','In repair','Testing'], t:'Repairing', s: r.status === 'Waiting on parts' ? 'Waiting on parts' : r.status === 'Testing' ? 'Testing your repair' : r.status === 'Approved' ? 'Estimate approved — in line for repair' : (r.estReady ? 'Estimated ready ' + fmtDay(r.estReady) : '') },
-    { k:['Ready for pickup'], t: shipped ? 'Repaired — getting ready to ship' : 'Ready for pickup', s:'' },
+    { k:['Repair complete (pre-shipment)','Ready for pickup'], t: shipped ? 'Repair complete — getting ready to ship' : 'Ready for pickup', s: r.status === 'Repair complete (pre-shipment)' ? 'Repair complete — packing it up to ship back to you' : '' },
     { k: shipped ? ['Shipped back','Picked up'] : ['Picked up','Shipped back'], t: shipped ? 'Shipped back to you' : 'Picked up', s:'' }
   ];
   const at = list.findIndex(x => x.k.includes(r.status));
