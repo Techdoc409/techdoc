@@ -178,6 +178,9 @@ textarea.in{min-height:110px;resize:vertical}
 <input class="in" id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required>
 <label class="f" for="email">Email <em>(optional, for a confirmation)</em></label>
 <input class="in" id="email" type="email" autocomplete="email" maxlength="120">
+<label class="f" for="referredBy">Referred by a friend? <em>(optional)</em></label>
+<input class="in" id="referredBy" maxlength="80" placeholder="Their name or phone number">
+<p class="note" style="margin:6px 0 0">You both get $10 off your repairs.</p>
 <label class="f">Preferred contact</label>
 <div class="seg">
 <label class="chip"><input type="radio" name="contact" value="Text" checked><span>Text</span></label>
@@ -259,6 +262,7 @@ textarea.in{min-height:110px;resize:vertical}
 <div class="shipbox" id="dShip" hidden style="text-align:left;margin:10px 0"></div>
 <a class="btn next" id="dTrack" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px" href="#">Track my repair</a>
 <button type="button" class="btn back" id="dShare" style="width:100%;margin-top:10px">Share my tracking link</button>
+<p style="font-size:14px;margin:16px 0 0"><strong>Refer a friend, you both save $10.</strong> When a friend checks in and types your name or phone number, you each get $10 off.</p>
 <button type="button" class="btn back" id="again" style="margin-top:10px">Check in another console</button>
 </section>
 </main>
@@ -281,7 +285,7 @@ window.google = { script: { run: chain(null, null), url: { getLocation: cb => cb
 {
 const SYSTEMS = ['PS5','PS4','Xbox Series','Xbox One','Switch','Other'];
 const ITEMS = ['HDMI','Power cord','Controller','Stand','Game / disc'];
-const ISSUES = ['No HDMI / no picture','HDMI port damaged','Stick drift','No power / won\'t turn on','Overheating / shutdown','Disc drive issue','Logic board / no boot','Needs micro soldering','No audio','Wi-Fi / network','Other'];
+const ISSUES = ['No HDMI / no picture','HDMI port damaged','Stick drift','No power / won\'t turn on','Overheating / shutdown','Disc drive issue','Logic board / no boot','Needs micro soldering','No audio','Wi-Fi / network','Tune-up: PS5 cleaning + liquid metal','Tune-up: Xbox cleaning + thermal paste','Other'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = typeof google !== 'undefined' && google.script && google.script.run;
@@ -471,7 +475,7 @@ $('f').addEventListener('submit', e => {
   const form = {
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
-    issues:all('issue'), details:$('details').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
+    issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
     date:pick.date, time:pick.time,
     photos: pics,
     method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value
