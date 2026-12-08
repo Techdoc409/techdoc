@@ -208,7 +208,7 @@ textarea.in{min-height:80px;resize:vertical}
 </div></div>
 <style>
 .sw{position:relative;overflow:hidden;border-radius:14px;margin-bottom:8px;background:#c62127}
-.sw .card{position:relative;margin:0;transition:transform .2s ease;touch-action:pan-y}
+.sw .card,.sw .ofc{position:relative;margin:0;transition:transform .2s ease;touch-action:pan-y}
 .sw .card.dim{opacity:1}.sw .card.dim>*{opacity:.55}
 .sw .del{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:#c62127;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
 .cfm{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
@@ -406,7 +406,7 @@ function offerCard(o){
   if (canEdit && (st === 'New' || st === 'Offer sent' || st === 'Declined by seller')) act = '<div class="ofrow"><input class="ofin" inputmode="decimal" placeholder="Offer $" data-ofamt="' + id + '" value="' + esc(String(o['Our offer $'] || '').replace(/[^0-9.]/g, '')) + '"><input class="ofin" placeholder="Note to seller (optional)" data-ofnote="' + id + '" value="' + esc(o['Offer note'] || '') + '"></div><div class="acts"><button type="button" data-ofsend="' + id + '">' + (st === 'New' ? 'Send offer' : 'Send new offer') + '</button><button type="button" data-ofpass="' + id + '">Pass</button></div>';
   if (canEdit && st === 'Accepted') act = '<div class="ofrow"><input class="ofin" inputmode="decimal" placeholder="Paid $" data-ofpaid="' + id + '" value="' + esc(String(o['Our offer $'] || '').replace(/[^0-9.]/g, '')) + '"><select class="ofin" data-ofvia="' + id + '"><option>Cash</option><option>Cash App</option><option>Venmo</option><option>PayPal</option><option>Other</option></select></div><div class="acts"><button type="button" data-ofbuy="' + id + '">Mark bought</button><button type="button" data-ofpass="' + id + '">Fell through</button></div>';
   const txt = st === 'Offer sent' && tel ? '<a href="sms:' + esc(tel) + '?&body=' + esc(encodeURIComponent(offerMsg(o))) + '" target="_top">Text offer</a>' : '';
-  return '<div class="sbox ofc" data-ofid="' + id + '"><div class="ofh"><b>' + id + '</b><span class="pill">' + esc(st) + '</span></div>' +
+  return (canEdit ? '<div class="sw"><button type="button" class="del" data-ofdel="' + id + '" tabindex="-1">Delete</button>' : '<div>') + '<div class="sbox ofc" data-ofid="' + id + '"><div class="ofh"><b>' + id + '</b><span class="pill">' + esc(st) + '</span></div>' +
     '<div class="oft">' + esc(o['Item type']) + ': ' + esc(o['Brand / model']) + '</div>' +
     '<div class="ofd">' + kv2('Problem', o['What is wrong']) + kv2('Turns on', o['Powers on']) + kv2('Included', o.Included) +
     kv2('Asking', o['Asking $'] ? '$' + o['Asking $'] : 'Open to offer') + kv2('Our offer', o['Our offer $'] ? '$' + o['Our offer $'] : '') +
@@ -414,7 +414,7 @@ function offerCard(o){
     '<div><b>Seller:</b> ' + esc(o.Name) + ' · <a href="tel:' + esc(tel) + '">' + esc(o.Phone) + '</a>' + (o.Email ? ' · ' + esc(o.Email) : '') + ' · prefers ' + esc(o['Preferred contact'] || 'any') + '</div>' +
     '<div class="sub">Sent ' + esc(o.Submitted) + '</div></div>' + (st === 'Offer sent' ? '<p class="sub" style="margin:8px 0 0">Offer sent' + (o.Email ? ' by email' : '') + '. Tap Text offer to send it by text too.</p>' : '') +
     '<div class="ofpg" data-ofphg="' + id + '"><button type="button" class="ofph" data-ofph="' + id + '">Show photos (' + esc(o.Photos || 0) + ')</button></div>' +
-    act + (txt ? '<div class="acts">' + txt + '</div>' : '') + '</div>';
+    act + (txt ? '<div class="acts">' + txt + '</div>' : '') + '</div></div>';
 }
 function offersHtml(d){
   offerData = d;
@@ -470,7 +470,12 @@ $('view').addEventListener('click', e => {
   const c = e.target.closest('.card'); if (c) open(c.dataset.t);
 });
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
-$('refresh').addEventListener('click', load);
+$('refresh').addEventListener('click', () => { checkUpdate(); load(); });
+/* app update check: reloads the page when a newer version is published */
+const BUILD = '2026-12-08-up2';
+function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setTimeout(checkUpdate, 1500);
 
 const kv = (k, v) => v ? `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>` : '';
 const radios = (name, list, val) => `<div class="chips">${list.map(s => `<label><input type="radio" name="${name}" value="${esc(s)}"${s === val ? ' checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>`;
@@ -553,9 +558,9 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (
 
 /* swipe left on a ticket to reveal Delete */
 let sw = null, sx = 0, sy = 0, sdx = 0, moving = false;
-const closeSwipes = keep => document.querySelectorAll('.sw .card.open').forEach(c => { if (c !== keep) { c.classList.remove('open'); c.style.transform = ''; } });
+const closeSwipes = keep => document.querySelectorAll('.sw .card.open, .sw .ofc.open').forEach(c => { if (c !== keep) { c.classList.remove('open'); c.style.transform = ''; } });
 $('view').addEventListener('touchstart', e => {
-  const c = e.target.closest('.sw .card'); if (!c || !canEdit) return;
+  const c = e.target.closest('.sw .card, .sw .ofc'); if (!c || !canEdit || e.target.closest('input,textarea,select')) return;
   closeSwipes(c); sw = c; sx = e.touches[0].clientX; sy = e.touches[0].clientY; sdx = 0; moving = false; c.style.transition = 'none';
 }, { passive: true });
 $('view').addEventListener('touchmove', e => {
@@ -576,7 +581,9 @@ $('view').addEventListener('touchend', () => {
 $('view').addEventListener('click', e => {
   const d = e.target.closest('[data-del]');
   if (d) { e.stopPropagation(); return askDelete(d.dataset.del); }
-  const c = e.target.closest('.sw .card');
+  const od = e.target.closest('[data-ofdel]');
+  if (od) { e.stopPropagation(); return askDeleteOffer(od.dataset.ofdel); }
+  const c = e.target.closest('.sw .card, .sw .ofc');
   if (c && (c.dataset.swiped || c.classList.contains('open'))) { e.stopPropagation(); if (!c.dataset.swiped) { c.classList.remove('open'); c.style.transform = ''; } }
 }, true);
 
@@ -585,6 +592,18 @@ function askDelete(t){
   $('cfmT').textContent = 'Delete ticket?';
   $('cfmP').textContent = t + ' · ' + r.Name + ' · ' + r.System + '. It will be removed from the schedule. A copy is kept on the "Deleted" tab of your Bookings sheet.';
   $('cfm').hidden = false; $('cfmYes').onclick = () => doDelete(t); $('cfmNo').focus();
+}
+function askDeleteOffer(id){
+  const o = ((offerData && offerData.rows) || []).find(x => x['Offer #'] === id); if (!o || !canEdit) return;
+  $('cfmT').textContent = 'Delete buy offer?';
+  $('cfmP').textContent = id + ' · ' + o.Name + ' · ' + o['Brand / model'] + '. It will be removed from Buy offers. A copy is kept on the "Deleted offers" tab of your sheet.';
+  $('cfm').hidden = false; $('cfmNo').focus();
+  $('cfmYes').onclick = () => {
+    $('cfm').hidden = true;
+    const el = document.querySelector('[data-ofdel="' + id + '"]'); if (el) el.parentNode.style.opacity = '.4';
+    gs.run.withSuccessHandler(() => { toast(id + ' deleted'); loadOffers(); })
+      .withFailureHandler(e => { toast('Not deleted: ' + (e && e.message || 'error')); loadOffers(); }).deleteOffer(id);
+  };
 }
 $('cfmNo').addEventListener('click', () => { $('cfm').hidden = true; closeSwipes(); });
 $('cfm').addEventListener('click', e => { if (e.target.id === 'cfm') { $('cfm').hidden = true; closeSwipes(); } });
