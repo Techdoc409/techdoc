@@ -127,7 +127,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 </header>
 
 <style>
-.ofc .ofh{display:flex;justify-content:space-between;align-items:center;gap:8px}.ofc .pill{background:#c62127;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}.ofc .oft{font-weight:700;font-size:17px;margin:4px 0 6px}.ofc .ofd{font-size:14px;display:grid;gap:3px}.ofc .ofd b{font-weight:600}.ofrow{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px}.ofin{min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:inherit;font:inherit;font-size:15px;width:100%}.ofph{min-height:40px;border:1.5px dashed var(--line);border-radius:10px;background:none;color:inherit;font-weight:600;padding:0 12px;cursor:pointer}.ofc .phg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ofc .phg img{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block}
+.ofc .ofh{display:flex;justify-content:space-between;align-items:center;gap:8px}.ofc .pill{background:#c62127;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}.ofc .oft{font-weight:700;font-size:17px;margin:4px 0 6px}.ofc .ofd{font-size:14px;display:grid;gap:3px}.ofc .ofd b{font-weight:600}.ofrow{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px}.ofin{min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:inherit;font:inherit;font-size:15px;width:100%}.ofph{min-height:40px;border:1.5px dashed var(--line);border-radius:10px;background:none;color:inherit;font-weight:600;padding:0 12px;cursor:pointer}.ofpg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ofpg img{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block}
 main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .sbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
@@ -397,8 +397,8 @@ function offerCard(o){
     kv2('Asking', o['Asking $'] ? '$' + o['Asking $'] : 'Open to offer') + kv2('Our offer', o['Our offer $'] ? '$' + o['Our offer $'] : '') +
     kv2('Seller answer', o['Seller answer']) + kv2('Paid', o['Paid $'] ? '$' + o['Paid $'] + ' via ' + (o['Paid via'] || '') : '') + kv2('Notes', o.Notes) +
     '<div><b>Seller:</b> ' + esc(o.Name) + ' · <a href="tel:' + esc(tel) + '">' + esc(o.Phone) + '</a>' + (o.Email ? ' · ' + esc(o.Email) : '') + ' · prefers ' + esc(o['Preferred contact'] || 'any') + '</div>' +
-    '<div class="sub">Sent ' + esc(o.Submitted) + '</div></div>' +
-    '<div class="phg" data-ofphg="' + id + '"><button type="button" class="ofph" data-ofph="' + id + '">Show photos (' + esc(o.Photos || 0) + ')</button></div>' +
+    '<div class="sub">Sent ' + esc(o.Submitted) + '</div></div>' + (st === 'Offer sent' ? '<p class="sub" style="margin:8px 0 0">Offer sent' + (o.Email ? ' by email' : '') + '. Tap Text offer to send it by text too.</p>' : '') +
+    '<div class="ofpg" data-ofphg="' + id + '"><button type="button" class="ofph" data-ofph="' + id + '">Show photos (' + esc(o.Photos || 0) + ')</button></div>' +
     act + (txt ? '<div class="acts">' + txt + '</div>' : '') + '</div>';
 }
 function offersHtml(d){
@@ -417,7 +417,6 @@ function loadOffers(){
 function saveOffer(id, fields, btn){
   if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   gs.run.withSuccessHandler(o => {
-    if (fields.Status === 'Offer sent' && o.Phone) { const tel = String(o.Phone).replace(/[^\d+]/g, ''); if (confirm('Offer saved' + (o.Email ? ' and emailed' : '') + '. Text it to ' + o.Name + ' now?')) location.href = 'sms:' + tel + '?&body=' + encodeURIComponent(offerMsg(o)); }
     loadOffers();
   }).withFailureHandler(e => { alert((e && e.message) || 'Could not save.'); if (btn) btn.disabled = false; loadOffers(); }).updateOffer(id, fields);
 }
