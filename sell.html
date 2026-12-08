@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icon-192.png?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<meta name="theme-color" content="#080808">
+<title>Tech Doc · Sell us your device</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f4,#0e0e10);--card:light-dark(#fff,#19191c);--ink:light-dark(#111,#f1f1f3);--mute:light-dark(#5d5f66,#a0a2aa);--line:light-dark(#dedfe3,#2d2e33);--acc:light-dark(#c62127,#ff4d55);--err:light-dark(#b3141b,#ff8a8f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
+h2{font-size:24px;margin:0 0 4px}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{background:#080808;color:#fff;padding:18px 16px 58px;border-bottom:4px solid #c62127}
+.brand{display:flex;align-items:center;gap:12px;max-width:520px;margin:0 auto}
+.brand img{width:56px;height:56px;border-radius:12px}
+.brand b{font-family:Archivo,sans-serif;font-size:26px;font-weight:800;line-height:1}
+.brand b i{font-style:normal;font-size:.5em;font-weight:700;color:#e2343b;margin-left:6px;vertical-align:middle}
+.brand small{display:block;font-size:13px;opacity:.75;margin-top:3px}
+.wrap{max-width:520px;margin:-40px auto 0;padding:0 14px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:20px 18px;margin-bottom:14px}
+label.f{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+label.f em{font-weight:400;color:var(--mute);font-style:normal}
+.in{width:100%;min-height:48px;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+textarea.in{min-height:96px;resize:vertical}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.chip{position:relative;display:flex}
+.chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chip span{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:6px 8px;border:1.5px solid var(--line);border-radius:12px;font-weight:600;font-size:15px;background:var(--card)}
+.chip input:checked+span{border-color:var(--acc);background:var(--acc);color:#fff}
+.chip input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border:0;border-radius:14px;font-weight:600;font-size:16px;cursor:pointer;text-decoration:none;margin-top:14px}
+.go{background:var(--acc);color:#fff}
+.sec2{background:var(--card);border:1.5px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.6;cursor:wait}
+.err{color:var(--err);font-size:14px;margin:10px 0 0}
+.note{color:var(--mute);font-size:14px;margin:4px 0 0}
+.ack{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:15px}
+.ack input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--acc)}
+.phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin:0 0 8px}
+.phs div{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+.phs img{width:100%;height:100%;object-fit:cover;display:block}
+.phs button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-weight:700;cursor:pointer;line-height:1}
+.addph{display:flex;align-items:center;justify-content:center;min-height:52px;border:1.5px dashed var(--line);border-radius:12px;font-weight:600;cursor:pointer;color:var(--acc)}
+.how{margin:10px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
+.how li{margin:4px 0}
+.stat{display:inline-block;background:var(--acc);color:#fff;font-weight:700;font-size:15px;padding:4px 12px;border-radius:999px;margin:8px 0 4px}
+.amt{font-family:Archivo,sans-serif;font-size:52px;line-height:1.05;margin:8px 0 2px}
+.box{background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:15px}
+.box address{font-style:normal;white-space:pre-line;font-weight:600}
+.link{background:none;border:0;color:var(--acc);font-weight:600;cursor:pointer;padding:12px 0 0;font-size:15px;text-decoration:none;display:inline-block}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><img src="icon-192.png?v=2" alt=""><div><b>Tech Doc<i>LLC</i></b><small>Sell us your broken device</small></div></div></header>
+<main class="wrap">
+
+<section class="card" id="sellCard">
+<h2>Get an offer for your broken device</h2>
+<p class="note">Broken consoles, controllers, handhelds, phones, tablets, laptops and more. Send a few photos and we'll reply with an offer, usually within a day. No obligation.</p>
+<ol class="how"><li>Tell us about it and add photos.</li><li>We send you an offer by text or email.</li><li>Accept it, drop it off, and get paid.</li></ol>
+<form id="f" novalidate>
+<label class="f">What is it?</label>
+<div class="chips" id="types"></div>
+<label class="f" for="model">Brand and model</label>
+<input class="in" id="model" maxlength="120" placeholder="e.g. PS5 Disc, Xbox Series X, iPhone 12, DualSense">
+<label class="f" for="issue">What's wrong with it?</label>
+<textarea class="in" id="issue" maxlength="1500" placeholder="No power, no picture, cracked screen, stick drift, liquid damage…"></textarea>
+<label class="f">Does it turn on?</label>
+<div class="chips"><label class="chip"><input type="radio" name="powers" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="powers" value="No"><span>No</span></label><label class="chip"><input type="radio" name="powers" value="Not sure" checked><span>Not sure</span></label></div>
+<label class="f" for="included">What comes with it? <em>(optional)</em></label>
+<input class="in" id="included" maxlength="300" placeholder="Controller, power cord, HDMI, box, charger…">
+<label class="f" for="asking">Your asking price <em>(optional)</em></label>
+<input class="in" id="asking" inputmode="decimal" maxlength="10" placeholder="$ — leave blank for our best offer">
+<label class="f">Photos <em>(at least 1, up to 5: front, back, serial number, any damage)</em></label>
+<div class="phs" id="phs"></div>
+<label class="addph" id="addph">+ Add photos<input type="file" id="phIn" accept="image/*" multiple hidden></label>
+<label class="f" for="name">Your name</label>
+<input class="in" id="name" autocomplete="name" maxlength="80">
+<div class="row2">
+<div><label class="f" for="phone">Phone</label><input class="in" id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30"></div>
+<div><label class="f" for="email">Email <em>(optional)</em></label><input class="in" id="email" type="email" autocomplete="email" maxlength="120"></div>
+</div>
+<label class="f">Best way to reach you</label>
+<div class="chips"><label class="chip"><input type="radio" name="contact" value="Text" checked><span>Text</span></label><label class="chip"><input type="radio" name="contact" value="Call"><span>Call</span></label><label class="chip"><input type="radio" name="contact" value="Email"><span>Email</span></label></div>
+<label class="f" for="notes">Anything else? <em>(optional)</em></label>
+<textarea class="in" id="notes" maxlength="1000"></textarea>
+<label class="ack"><input type="checkbox" id="owner"><span>I own this item, it isn't stolen, and I'm 18 or older. I'll bring a photo ID when I drop it off.</span></label>
+<p class="err" id="err" role="alert"></p>
+<button class="btn go" id="send" type="submit">Get my offer</button>
+</form>
+<a class="link" href="?check=1">Already sent one? Check your offer</a>
+</section>
+
+<section class="card" id="checkCard" hidden>
+<h2>Check your offer</h2>
+<p class="note">Enter your offer number and the phone number you used.</p>
+<form id="cf" novalidate>
+<label class="f" for="oid">Offer number</label>
+<input class="in" id="oid" maxlength="20" placeholder="SO-1001" autocapitalize="characters">
+<label class="f" for="ophone">Phone</label>
+<input class="in" id="ophone" type="tel" inputmode="tel" maxlength="30">
+<p class="err" id="cerr" role="alert"></p>
+<button class="btn go" id="cgo" type="submit">Check my offer</button>
+</form>
+<a class="link" href="sell.html">Sell something else</a>
+</section>
+
+<section class="card" id="res" hidden aria-live="polite"></section>
+</main>
+<script>
+{
+const API = 'https://script.google.com/macros/s/AKfycbxyoqbKOHuMpFFJe36L-oJpsm1TIsGSKSdEGqqRCS0RTQ0rkmxWmwOB0BdC7NIu7t7r/exec';
+window.api = (fn, ...args) => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+  .then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j.result; });
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TYPES = ['Console','Controller','Handheld','Phone','Tablet','Laptop','Other'];
+$('types').innerHTML = TYPES.map((t, i) => `<label class="chip"><input type="radio" name="type" value="${t}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('');
+const val = n => (document.querySelector(`input[name="${n}"]:checked`) || {}).value || '';
+const q = new URLSearchParams(location.search);
+let pics = [];
+
+function shrink(file){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+function renderPics(){
+  $('phs').innerHTML = pics.map((p, i) => `<div><img src="${p}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo">×</button></div>`).join('');
+  $('addph').style.display = pics.length >= 5 ? 'none' : '';
+}
+$('phIn').addEventListener('change', async e => {
+  const files = [...e.target.files].slice(0, 5 - pics.length);
+  for (const f of files) { try { pics.push(await shrink(f)); } catch (_) { $('err').textContent = 'One photo could not be added. Try a different one.'; } }
+  e.target.value = ''; renderPics();
+});
+$('phs').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; pics.splice(+b.dataset.rm, 1); renderPics(); });
+
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const form = { type: val('type'), model: $('model').value.trim(), issue: $('issue').value.trim(), powers: val('powers'),
+    included: $('included').value.trim(), asking: $('asking').value.trim(), photos: pics, name: $('name').value.trim(),
+    phone: $('phone').value.trim(), email: $('email').value.trim(), contact: val('contact'), notes: $('notes').value.trim(), owner: $('owner').checked };
+  const miss = !form.model ? 'Please enter the brand and model.' : !form.issue ? "Please tell us what's wrong with it." :
+    !pics.length ? 'Please add at least one photo.' : !form.name ? 'Please enter your name.' :
+    form.phone.replace(/\D/g, '').length < 7 ? 'Please enter a valid phone number.' : !form.owner ? 'Please confirm you own this item.' : '';
+  if (miss) { $('err').textContent = miss; return; }
+  $('err').textContent = ''; const b = $('send'); b.disabled = true; b.textContent = 'Sending…';
+  api('submitSellOffer', form).then(r => {
+    try { localStorage.setItem('tdSellPhone', form.phone); } catch (_) {}
+    $('sellCard').hidden = true; $('res').hidden = false;
+    $('res').innerHTML = `<h2>Thanks, ${esc(form.name.split(' ')[0])}!</h2>
+      <p>We got your ${esc(form.model)}. We'll look at your photos and send you an offer, usually within a day.</p>
+      <div class="box"><b>Your offer number</b><div class="amt" style="font-size:40px">${esc(r.offer)}</div></div>
+      <a class="btn go" href="sell.html?o=${encodeURIComponent(r.offer)}">Check my offer</a>
+      <a class="link" href="sell.html">Sell something else</a>`;
+    window.scrollTo(0, 0);
+  }).catch(err => { $('err').textContent = err.message || 'Something went wrong. Please try again.'; })
+    .finally(() => { b.disabled = false; b.textContent = 'Get my offer'; });
+});
+
+function showOffer(o, phone){
+  const money = s => '$' + Number(String(s).replace(/[^0-9.]/g, '') || 0).toFixed(2);
+  let body = '';
+  if (o.status === 'New') body = `<p>We're looking at your photos now. We'll text or email you an offer soon.</p>`;
+  else if (o.status === 'Offer sent') body = `<p class="note">Our offer for your ${esc(o.model)}</p><div class="amt">${money(o.amount)}</div>
+      ${o.note ? `<div class="box">${esc(o.note)}</div>` : ''}
+      <button class="btn go" id="acc" type="button">Accept offer</button>
+      <button class="btn sec2" id="dec" type="button">No thanks</button>
+      <p class="err" id="rerr" role="alert"></p>`;
+  else if (o.status === 'Accepted') body = `<p class="note">You accepted</p><div class="amt">${money(o.amount)}</div>
+      <p>Great! We'll contact you to set up a drop-off time. Bring the item, everything you listed, and a photo ID. You get paid at drop-off once we check it matches the photos.</p>
+      <div class="box"><b>Drop-off address</b><address>${esc(o.address)}</address></div>
+      <p class="note">Questions? Call or text ${esc(o.phone)}</p>`;
+  else if (o.status === 'Bought') body = `<p>All done. Thanks for selling to Tech Doc!</p>`;
+  else if (o.status === 'Declined by seller') body = `<p>You turned down this offer. Changed your mind? Call or text ${esc(o.phone)}.</p>`;
+  else body = `<p>Sorry, we can't make an offer on this one. Thanks for thinking of Tech Doc!</p>`;
+  $('res').hidden = false; $('checkCard').hidden = true; $('sellCard').hidden = true;
+  $('res').innerHTML = `<p class="note">Offer ${esc(o.offer)} · ${esc(o.type)}: ${esc(o.model)}</p><span class="stat">${esc(o.status === 'Declined by seller' ? 'Declined' : o.status === 'Passed' ? 'No offer' : o.status)}</span>${body}<a class="link" href="sell.html">Sell something else</a>`;
+  const answer = yes => { const e = $('rerr'); ['acc', 'dec'].forEach(id => $(id).disabled = true);
+    api('respondSellOffer', o.offer, phone, yes).then(n => showOffer(n, phone))
+      .catch(err => { e.textContent = err.message; ['acc', 'dec'].forEach(id => $(id).disabled = false); }); };
+  if ($('acc')) { $('acc').onclick = () => answer(true); $('dec').onclick = () => { if (confirm('Turn down this offer?')) answer(false); }; }
+}
+$('cf').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = $('oid').value.trim(), phone = $('ophone').value.trim();
+  if (!id || phone.replace(/\D/g, '').length < 7) { $('cerr').textContent = 'Enter your offer number and phone number.'; return; }
+  $('cerr').textContent = ''; const b = $('cgo'); b.disabled = true; b.textContent = 'Checking…';
+  api('getSellOffer', id, phone).then(o => { try { localStorage.setItem('tdSellPhone', phone); } catch (_) {} showOffer(o, phone); })
+    .catch(err => { $('cerr').textContent = err.message; }).finally(() => { b.disabled = false; b.textContent = 'Check my offer'; });
+});
+if (q.get('o') || q.get('check')) {
+  $('sellCard').hidden = true; $('checkCard').hidden = false;
+  if (q.get('o')) $('oid').value = q.get('o');
+  try { const p = localStorage.getItem('tdSellPhone'); if (p) $('ophone').value = p; } catch (_) {}
+  if ($('oid').value && $('ophone').value) $('cf').requestSubmit();
+}
+}
+</script>
+</body>
+</html>
