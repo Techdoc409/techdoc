@@ -115,8 +115,8 @@ function show(x){
   h += '<table class="rc">';
   h += row(esc(x.work || x.issues || 'Repair'), '');
   if (x.itemized) {
-    h += row('Labor', money(x.labor)) + row('Parts', money(x.parts));
-    h += row('Sales tax' + (x.taxNote ? ' <span class="sub">(' + esc(x.taxNote) + ')</span>' : x.tax ? ' <span class="sub">(8% on parts)</span>' : ''), money(x.tax));
+    h += row('Labor', money(x.labor)) + row('Parts', money(x.parts)) + (x.shipping > 0 ? row('Return shipping' + (x.shipService ? ' <span class="sub">(' + esc(x.shipService) + ')</span>' : ''), money(x.shipping)) : '');
+    h += row('Sales tax' + (x.taxNote ? ' <span class="sub">(' + esc(x.taxNote) + ')</span>' : x.tax ? ' <span class="sub">(8% on parts' + (x.shipping > 0 ? ' and shipping' : '') + ')</span>' : ''), money(x.tax));
   }
   if (x.cashOff) h += row('Subtotal', money(x.total)) + row('Cash discount <span class="sub">(' + esc(x.cashPct) + '%)</span>', '−' + money(x.cashOff));
   h += row('Total', money(net), 'tot');
