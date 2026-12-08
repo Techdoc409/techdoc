@@ -164,12 +164,19 @@ textarea.in{min-height:110px;resize:vertical}
 <div><label class="f" for="shipState">State</label><input class="in" id="shipState" autocomplete="shipping address-level1" maxlength="30" autocapitalize="characters"></div>
 <div><label class="f" for="shipZip">ZIP</label><input class="in" id="shipZip" autocomplete="shipping postal-code" inputmode="numeric" maxlength="12"></div>
 </div>
+<div class="retwrap">
 <label class="f">How should we pay for return shipping?</label>
-<div class="seg" id="retPayG">
+<div class="seg">
 <label class="chip"><input type="radio" name="retPay" value="bill" checked><span>Add it to my bill</span></label>
 <label class="chip"><input type="radio" name="retPay" value="label"><span>I'll send a prepaid label</span></label>
 </div>
 <div id="retBill">
+<label class="f">What are you shipping?</label>
+<div class="seg">
+<label class="chip"><input type="radio" name="retSize" value="console" checked><span>Console<small>10–15 lb boxed</small></span></label>
+<label class="chip"><input type="radio" name="retSize" value="handheld"><span>Handheld<small>Switch, Deck · 3–5 lb</small></span></label>
+<label class="chip"><input type="radio" name="retSize" value="small"><span>Controller<small>or small item · 1–2 lb</small></span></label>
+</div>
 <label class="f">Carrier</label>
 <div class="seg">
 <label class="chip"><input type="radio" name="retCarrier" value="USPS" checked><span>USPS</span></label>
@@ -178,31 +185,55 @@ textarea.in{min-height:110px;resize:vertical}
 </div>
 <label class="f">Speed</label>
 <div class="speeds" id="retSpeeds"></div>
-<p class="note" style="margin:6px 0 0">Average cost to ship a packed console (10–15 lb) from North Dakota. Controllers and handhelds usually cost less. Your exact shipping cost shows on the estimate you approve before we start.</p>
+<p class="note" id="retNote" style="margin:8px 0 0"></p>
 </div>
-<p class="note" id="retLabelNote" hidden style="margin:6px 0 0">Text or email your prepaid return label (techdoc409@gmail.com) before your repair is done. We'll ship it back with your label.</p>
+<p class="note" id="retLabelNote" hidden style="margin:8px 0 0">Text or email your prepaid return label (techdoc409@gmail.com) before your repair is done. We'll ship it back with your label.</p>
+</div>
 <style>
+.retwrap{grid-column:1/-1;width:100%}
+.retwrap .seg .chip{flex:1 1 90px}
+.retwrap .seg .chip span{flex-direction:column;justify-content:center;text-align:center;gap:2px;line-height:1.2}
+.retwrap .seg .chip small{font-weight:400;font-size:12px;opacity:.75}
 .speeds{display:grid;gap:8px}
-.speeds .chip span{justify-content:space-between}
-.speeds .chip small{display:block;font-weight:400;opacity:.75;font-size:13px}
-.speeds .chip b{white-space:nowrap}
+.speeds .chip span{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.speeds .chip i{font-style:normal;flex:1;min-width:0;display:block;line-height:1.25}
+.speeds .chip i b{display:block;font-weight:600}
+.speeds .chip i small{display:block;font-weight:400;font-size:13px;opacity:.75;margin-top:2px}
+.speeds .chip .pr{flex:none;font-weight:700;white-space:nowrap}
 </style>
 <script>
-const RET_RATES = {
-  USPS: [['Ground','USPS Ground Advantage','2–5 business days','$20–45'],['2-day','Priority Mail','1–3 business days','$30–65'],['Overnight','Priority Mail Express','1–2 business days','$90–180']],
-  UPS: [['Ground','UPS Ground','1–5 business days','$25–50'],['2-day','UPS 2nd Day Air','2 business days','$70–140'],['Overnight','UPS Next Day Air','Next business day','$120–220']],
-  FedEx: [['Ground','FedEx Ground / Home Delivery','1–5 business days','$25–50'],['2-day','FedEx 2Day','2 business days','$70–140'],['Overnight','FedEx Standard Overnight','Next business day','$120–220']]
+const RET_SVC = {
+  USPS: [['Ground','USPS Ground Advantage','2–5 business days'],['2-day','USPS Priority Mail','1–3 business days'],['Overnight','USPS Priority Mail Express','1–2 business days']],
+  UPS: [['Ground','UPS Ground','1–5 business days'],['2-day','UPS 2nd Day Air','2 business days'],['Overnight','UPS Next Day Air','Next business day']],
+  FedEx: [['Ground','FedEx Ground','1–5 business days'],['2-day','FedEx 2Day','2 business days'],['Overnight','FedEx Standard Overnight','Next business day']]
 };
-function retPay(){ const r = document.querySelector('input[name=retPay]:checked'); return r ? r.value : 'bill'; }
-function retCarrier(){ const r = document.querySelector('input[name=retCarrier]:checked'); return r ? r.value : 'USPS'; }
-function retRow(){ const r = document.querySelector('input[name=retSpeed]:checked'); const list = RET_RATES[retCarrier()]; return list.find(x => r && x[0] === r.value) || list[0]; }
-function retService(){ if (retPay() === 'label') return 'Customer prepaid label'; const x = retRow(); return x[1] + ' (' + x[2] + ', about ' + x[3] + ')'; }
+const RET_COST = {
+  console:  { USPS: ['$20–45','$30–65','$90–180'], UPS: ['$25–50','$70–140','$120–220'], FedEx: ['$25–50','$70–140','$120–220'] },
+  handheld: { USPS: ['$12–22','$15–30','$45–80'],  UPS: ['$15–28','$35–65','$70–130'],  FedEx: ['$15–28','$35–65','$70–130'] },
+  small:    { USPS: ['$8–14','$10–18','$35–60'],   UPS: ['$12–20','$25–45','$50–90'],   FedEx: ['$12–20','$25–45','$50–90'] }
+};
+const RET_SIZE_NAME = { console: 'console, 10–15 lb boxed', handheld: 'handheld, 3–5 lb boxed', small: 'controller or small item, 1–2 lb boxed' };
+const rv = n => { const r = document.querySelector('input[name=' + n + ']:checked'); return r ? r.value : ''; };
+function retPay(){ return rv('retPay') || 'bill'; }
+function retIdx(){ const k = rv('retSpeed'); const i = RET_SVC[rv('retCarrier') || 'USPS'].findIndex(x => x[0] === k); return i < 0 ? 0 : i; }
+function retService(){
+  if (retPay() === 'label') return 'Customer prepaid label';
+  const c = rv('retCarrier') || 'USPS', sz = rv('retSize') || 'console', i = retIdx(), x = RET_SVC[c][i];
+  return x[1] + ' (' + x[2] + ', about ' + RET_COST[sz][c][i] + ', ' + RET_SIZE_NAME[sz] + ')';
+}
 function drawSpeeds(){
-  const cur = document.querySelector('input[name=retSpeed]:checked'); const keep = cur ? cur.value : 'Ground';
-  document.getElementById('retSpeeds').innerHTML = RET_RATES[retCarrier()].map(x => '<label class="chip"><input type="radio" name="retSpeed" value="' + x[0] + '"' + (x[0] === keep ? ' checked' : '') + '><span><span style="display:block;border:0;padding:0;min-height:0;background:none"><b style="font-weight:600">' + x[1] + '</b><small>' + x[2] + '</small></span><b>' + x[3] + '</b></span></label>').join('');
+  const c = rv('retCarrier') || 'USPS', sz = rv('retSize') || 'console', keep = rv('retSpeed') || 'Ground';
+  document.getElementById('retSpeeds').innerHTML = RET_SVC[c].map((x, i) => '<label class="chip"><input type="radio" name="retSpeed" value="' + x[0] + '"' + (x[0] === keep ? ' checked' : '') + '><span><i><b>' + x[1] + '</b><small>' + x[2] + '</small></i><b class="pr">' + RET_COST[sz][c][i] + '</b></span></label>').join('');
+  document.getElementById('retNote').textContent = 'Average cost to ship a ' + RET_SIZE_NAME[sz] + ' from North Dakota. Your exact shipping cost shows on the estimate you approve before we start.';
 }
 function retToggle(){ const l = retPay() === 'label'; document.getElementById('retBill').hidden = l; document.getElementById('retLabelNote').hidden = !l; }
-document.addEventListener('change', e => { if (e.target.name === 'retCarrier') drawSpeeds(); if (e.target.name === 'retPay') retToggle(); });
+function retAutoSize(){ const s = document.querySelector('input[name=system]:checked'); const want = s && /switch|deck|handheld/i.test(s.value) ? 'handheld' : 'console'; const r = document.querySelector('input[name=retSize][value=' + want + ']'); if (r && !document.body.dataset.retSizeTouched) { r.checked = true; drawSpeeds(); } }
+document.addEventListener('change', e => {
+  if (e.target.name === 'retSize') document.body.dataset.retSizeTouched = '1';
+  if (['retCarrier','retSize'].includes(e.target.name)) drawSpeeds();
+  if (e.target.name === 'retPay') retToggle();
+  if (e.target.name === 'system') retAutoSize();
+});
 drawSpeeds(); retToggle();
 </script>
 </div>
