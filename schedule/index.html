@@ -121,11 +121,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 <button role="tab" data-v="shop">In shop</button>
 <button role="tab" data-v="done">Completed</button>
 <button role="tab" data-v="sales">Sales</button>
+<button role="tab" data-v="buy">Buy offers</button>
 <button role="tab" data-v="search">Search</button>
 </nav>
 </header>
 
 <style>
+.ofc .ofh{display:flex;justify-content:space-between;align-items:center;gap:8px}.ofc .pill{background:#c62127;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}.ofc .oft{font-weight:700;font-size:17px;margin:4px 0 6px}.ofc .ofd{font-size:14px;display:grid;gap:3px}.ofc .ofd b{font-weight:600}.ofrow{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px}.ofin{min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:inherit;font:inherit;font-size:15px;width:100%}.ofph{min-height:40px;border:1.5px dashed var(--line);border-radius:10px;background:none;color:inherit;font-weight:600;padding:0 12px;cursor:pointer}.ofc .phg{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.ofc .phg img{width:84px;height:84px;object-fit:cover;border-radius:8px;display:block}
 main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .sbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
@@ -325,6 +327,9 @@ function render(){
       if (list.length) h += `<div class="day-h"><span>${esc(s)}</span><span>${list.length}</span></div>` + list.map(card).join('');
     });
     if (!h) h = '<div class="empty">No consoles in the shop right now.</div>';
+  } else if (view === 'buy') {
+    h = '<div class="empty">Loading buy offers\u2026</div>';
+    setTimeout(loadOffers, 0);
   } else if (view === 'sales') {
     h = '<div class="empty">Loading sales\u2026</div>';
     setTimeout(loadSales, 0);
@@ -375,6 +380,61 @@ function salesHtml(d){
   h += '<p class="msg" style="text-align:left;padding:0 2px 20px">Type payment-app fees and sales outside a repair (like a console you sell) in the Google Sheet. They show up here too.</p>';
   return h;
 }
+
+const SELL_URL = 'https://techdoc409.github.io/techdoc/sell.html';
+let offerData = null;
+function offerMsg(o){ const amt = String(o['Our offer $'] || '').replace(/[^0-9.]/g, ''); return 'Hi ' + String(o.Name).split(' ')[0] + ', this is Tech Doc LLC. We can offer $' + amt + ' for your ' + o['Brand / model'] + '.' + (o['Offer note'] ? ' ' + o['Offer note'] : '') + ' Accept or decline here: ' + SELL_URL + '?o=' + encodeURIComponent(o['Offer #']); }
+function offerCard(o){
+  const id = esc(o['Offer #']), tel = String(o.Phone || '').replace(/[^\d+]/g, ''), st = o.Status;
+  const kv2 = (k, val) => val ? '<div><b>' + esc(k) + ':</b> ' + esc(val) + '</div>' : '';
+  let act = '';
+  if (canEdit && (st === 'New' || st === 'Offer sent' || st === 'Declined by seller')) act = '<div class="ofrow"><input class="ofin" inputmode="decimal" placeholder="Offer $" data-ofamt="' + id + '" value="' + esc(String(o['Our offer $'] || '').replace(/[^0-9.]/g, '')) + '"><input class="ofin" placeholder="Note to seller (optional)" data-ofnote="' + id + '" value="' + esc(o['Offer note'] || '') + '"></div><div class="acts"><button type="button" data-ofsend="' + id + '">' + (st === 'New' ? 'Send offer' : 'Send new offer') + '</button><button type="button" data-ofpass="' + id + '">Pass</button></div>';
+  if (canEdit && st === 'Accepted') act = '<div class="ofrow"><input class="ofin" inputmode="decimal" placeholder="Paid $" data-ofpaid="' + id + '" value="' + esc(String(o['Our offer $'] || '').replace(/[^0-9.]/g, '')) + '"><select class="ofin" data-ofvia="' + id + '"><option>Cash</option><option>Cash App</option><option>Venmo</option><option>PayPal</option><option>Other</option></select></div><div class="acts"><button type="button" data-ofbuy="' + id + '">Mark bought</button><button type="button" data-ofpass="' + id + '">Fell through</button></div>';
+  const txt = st === 'Offer sent' && tel ? '<a href="sms:' + esc(tel) + '?&body=' + esc(encodeURIComponent(offerMsg(o))) + '" target="_top">Text offer</a>' : '';
+  return '<div class="sbox ofc" data-ofid="' + id + '"><div class="ofh"><b>' + id + '</b><span class="pill">' + esc(st) + '</span></div>' +
+    '<div class="oft">' + esc(o['Item type']) + ': ' + esc(o['Brand / model']) + '</div>' +
+    '<div class="ofd">' + kv2('Problem', o['What is wrong']) + kv2('Turns on', o['Powers on']) + kv2('Included', o.Included) +
+    kv2('Asking', o['Asking $'] ? '$' + o['Asking $'] : 'Open to offer') + kv2('Our offer', o['Our offer $'] ? '$' + o['Our offer $'] : '') +
+    kv2('Seller answer', o['Seller answer']) + kv2('Paid', o['Paid $'] ? '$' + o['Paid $'] + ' via ' + (o['Paid via'] || '') : '') + kv2('Notes', o.Notes) +
+    '<div><b>Seller:</b> ' + esc(o.Name) + ' · <a href="tel:' + esc(tel) + '">' + esc(o.Phone) + '</a>' + (o.Email ? ' · ' + esc(o.Email) : '') + ' · prefers ' + esc(o['Preferred contact'] || 'any') + '</div>' +
+    '<div class="sub">Sent ' + esc(o.Submitted) + '</div></div>' +
+    '<div class="phg" data-ofphg="' + id + '"><button type="button" class="ofph" data-ofph="' + id + '">Show photos (' + esc(o.Photos || 0) + ')</button></div>' +
+    act + (txt ? '<div class="acts">' + txt + '</div>' : '') + '</div>';
+}
+function offersHtml(d){
+  offerData = d;
+  const rows = d.rows || [];
+  if (!rows.length) return '<div class="empty">No buy offers yet. Sellers use the "Sell us your device" page: <a href="' + SELL_URL + '" target="_blank" rel="noopener">' + SELL_URL.replace('https://', '') + '</a></div>';
+  const groups = [['New', 'New — needs an offer'], ['Accepted', 'Accepted — set up drop-off'], ['Offer sent', 'Waiting on seller'], ['Declined by seller', 'Declined by seller'], ['Bought', 'Bought'], ['Passed', 'Passed']];
+  let h = '<p class="sub" style="margin:0 0 10px">Seller page: <a href="' + SELL_URL + '" target="_blank" rel="noopener">' + SELL_URL.replace('https://', '') + '</a></p>';
+  groups.forEach(g => { const list = rows.filter(o => o.Status === g[0]); if (list.length) h += '<div class="day-h"><span>' + esc(g[1]) + '</span><span>' + list.length + '</span></div>' + list.map(offerCard).join(''); });
+  return h;
+}
+function loadOffers(){
+  gs.run.withSuccessHandler(d => { if (view === 'buy') $('view').innerHTML = offersHtml(d); })
+    .withFailureHandler(e => { if (view === 'buy') $('view').innerHTML = '<div class="empty">' + esc((e && e.message) || 'Could not load buy offers.') + '</div>'; }).getOffers();
+}
+function saveOffer(id, fields, btn){
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  gs.run.withSuccessHandler(o => {
+    if (fields.Status === 'Offer sent' && o.Phone) { const tel = String(o.Phone).replace(/[^\d+]/g, ''); if (confirm('Offer saved' + (o.Email ? ' and emailed' : '') + '. Text it to ' + o.Name + ' now?')) location.href = 'sms:' + tel + '?&body=' + encodeURIComponent(offerMsg(o)); }
+    loadOffers();
+  }).withFailureHandler(e => { alert((e && e.message) || 'Could not save.'); if (btn) btn.disabled = false; loadOffers(); }).updateOffer(id, fields);
+}
+$('view').addEventListener('click', e => {
+  const q = s => e.target.closest('[' + s + ']');
+  let b;
+  if ((b = q('data-ofph'))) { const id = b.dataset.ofph, box = document.querySelector('[data-ofphg="' + id + '"]'); box.innerHTML = '<p class="sub">Loading photos…</p>';
+    gs.run.withSuccessHandler(ps => { box.innerHTML = ps.length ? ps.map(p => '<a href="' + p.data + '" target="_blank"><img src="' + p.data + '" alt=""></a>').join('') : '<p class="sub">No photos.</p>'; })
+      .withFailureHandler(() => { box.innerHTML = '<p class="sub">Could not load photos.</p>'; }).getPhotos(id); return; }
+  if ((b = q('data-ofsend'))) { const id = b.dataset.ofsend; const amt = (document.querySelector('[data-ofamt="' + id + '"]').value || '').replace(/[^0-9.]/g, '');
+    if (!amt) { alert('Enter your offer amount first.'); return; }
+    saveOffer(id, { 'Our offer $': amt, 'Offer note': document.querySelector('[data-ofnote="' + id + '"]').value.trim(), Status: 'Offer sent' }, b); return; }
+  if ((b = q('data-ofpass'))) { if (confirm('Mark ' + b.dataset.ofpass + ' as passed?')) saveOffer(b.dataset.ofpass, { Status: 'Passed' }, b); return; }
+  if ((b = q('data-ofbuy'))) { const id = b.dataset.ofbuy; const paid = (document.querySelector('[data-ofpaid="' + id + '"]').value || '').replace(/[^0-9.]/g, '');
+    if (!paid) { alert('Enter what you paid.'); return; }
+    saveOffer(id, { Status: 'Bought', 'Paid $': paid, 'Paid via': document.querySelector('[data-ofvia="' + id + '"]').value }, b); return; }
+});
 function loadSales(){
   gs.run.withSuccessHandler(d => { if (view === 'sales') $('view').innerHTML = salesHtml(d); })
     .withFailureHandler(e => { if (view === 'sales') $('view').innerHTML = '<div class="empty">' + esc((e && e.message) || 'Could not load sales.') + '</div>'; }).getSales();
