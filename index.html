@@ -285,7 +285,7 @@ window.google = { script: { run: chain(null, null), url: { getLocation: cb => cb
 {
 const SYSTEMS = ['PS5','PS4','Xbox Series','Xbox One','Switch','Other'];
 const ITEMS = ['HDMI','Power cord','Controller','Stand','Game / disc'];
-const ISSUES = ['No HDMI / no picture','HDMI port damaged','Stick drift','No power / won\'t turn on','Overheating / shutdown','Disc drive issue','Logic board / no boot','Needs micro soldering','No audio','Wi-Fi / network','Tune-up: PS5 cleaning + liquid metal','Tune-up: Xbox cleaning + thermal paste','Other'];
+const ISSUES = ['No HDMI / no picture','HDMI port damaged','Stick drift','No power / won\'t turn on','Overheating / shutdown','Disc drive issue','Logic board / no boot','Needs micro soldering','No audio','Wi-Fi / network','PS5 tune-up (liquid metal)','Xbox tune-up (thermal paste)','Other'];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live = typeof google !== 'undefined' && google.script && google.script.run;
