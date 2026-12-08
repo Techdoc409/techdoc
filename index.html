@@ -155,7 +155,7 @@ textarea.in{min-height:110px;resize:vertical}
 <label class="f" for="shipDate">What day will you ship it?</label>
 <input class="in" id="shipDate" type="date" style="margin-bottom:12px">
 <div class="shipbox"><b>Ship it to</b><address id="shipTo"></address>
-<ul><li>Pack it well, with padding on all sides.</li><li>Put a note in the box with your ticket number (you'll get it on the next screen).</li><li>Send only the accessories you listed.</li><li>Keep your shipping receipt and tracking number.</li><li>Return shipping is paid by you.</li><li>We're not responsible for damage during shipping either way, so pack carefully and consider insuring your package.</li></ul></div>
+<ul><li>Pack it well, with padding on all sides.</li><li>Put a note in the box with your ticket number (you'll get it on the next screen).</li><li>Send only the accessories you listed.</li><li>Keep your shipping receipt and tracking number.</li><li>Return shipping is paid by you. Pick your carrier and speed below.</li><li>We're not responsible for damage during shipping either way, so pack carefully and consider insuring your package.</li></ul></div>
 <label class="f" for="shipStreet">Return shipping address</label>
 <input class="in" id="shipStreet" autocomplete="shipping street-address" maxlength="120" placeholder="Street address, apt / unit">
 <div class="two">
@@ -164,6 +164,47 @@ textarea.in{min-height:110px;resize:vertical}
 <div><label class="f" for="shipState">State</label><input class="in" id="shipState" autocomplete="shipping address-level1" maxlength="30" autocapitalize="characters"></div>
 <div><label class="f" for="shipZip">ZIP</label><input class="in" id="shipZip" autocomplete="shipping postal-code" inputmode="numeric" maxlength="12"></div>
 </div>
+<label class="f">How should we pay for return shipping?</label>
+<div class="seg" id="retPayG">
+<label class="chip"><input type="radio" name="retPay" value="bill" checked><span>Add it to my bill</span></label>
+<label class="chip"><input type="radio" name="retPay" value="label"><span>I'll send a prepaid label</span></label>
+</div>
+<div id="retBill">
+<label class="f">Carrier</label>
+<div class="seg">
+<label class="chip"><input type="radio" name="retCarrier" value="USPS" checked><span>USPS</span></label>
+<label class="chip"><input type="radio" name="retCarrier" value="UPS"><span>UPS</span></label>
+<label class="chip"><input type="radio" name="retCarrier" value="FedEx"><span>FedEx</span></label>
+</div>
+<label class="f">Speed</label>
+<div class="speeds" id="retSpeeds"></div>
+<p class="note" style="margin:6px 0 0">Average cost to ship a packed console (10–15 lb) from North Dakota. Controllers and handhelds usually cost less. Your exact shipping cost shows on the estimate you approve before we start.</p>
+</div>
+<p class="note" id="retLabelNote" hidden style="margin:6px 0 0">Text or email your prepaid return label (techdoc409@gmail.com) before your repair is done. We'll ship it back with your label.</p>
+<style>
+.speeds{display:grid;gap:8px}
+.speeds .chip span{justify-content:space-between}
+.speeds .chip small{display:block;font-weight:400;opacity:.75;font-size:13px}
+.speeds .chip b{white-space:nowrap}
+</style>
+<script>
+const RET_RATES = {
+  USPS: [['Ground','USPS Ground Advantage','2–5 business days','$20–45'],['2-day','Priority Mail','1–3 business days','$30–65'],['Overnight','Priority Mail Express','1–2 business days','$90–180']],
+  UPS: [['Ground','UPS Ground','1–5 business days','$25–50'],['2-day','UPS 2nd Day Air','2 business days','$70–140'],['Overnight','UPS Next Day Air','Next business day','$120–220']],
+  FedEx: [['Ground','FedEx Ground / Home Delivery','1–5 business days','$25–50'],['2-day','FedEx 2Day','2 business days','$70–140'],['Overnight','FedEx Standard Overnight','Next business day','$120–220']]
+};
+function retPay(){ const r = document.querySelector('input[name=retPay]:checked'); return r ? r.value : 'bill'; }
+function retCarrier(){ const r = document.querySelector('input[name=retCarrier]:checked'); return r ? r.value : 'USPS'; }
+function retRow(){ const r = document.querySelector('input[name=retSpeed]:checked'); const list = RET_RATES[retCarrier()]; return list.find(x => r && x[0] === r.value) || list[0]; }
+function retService(){ if (retPay() === 'label') return 'Customer prepaid label'; const x = retRow(); return x[1] + ' (' + x[2] + ', about ' + x[3] + ')'; }
+function drawSpeeds(){
+  const cur = document.querySelector('input[name=retSpeed]:checked'); const keep = cur ? cur.value : 'Ground';
+  document.getElementById('retSpeeds').innerHTML = RET_RATES[retCarrier()].map(x => '<label class="chip"><input type="radio" name="retSpeed" value="' + x[0] + '"' + (x[0] === keep ? ' checked' : '') + '><span><span style="display:block;border:0;padding:0;min-height:0;background:none"><b style="font-weight:600">' + x[1] + '</b><small>' + x[2] + '</small></span><b>' + x[3] + '</b></span></label>').join('');
+}
+function retToggle(){ const l = retPay() === 'label'; document.getElementById('retBill').hidden = l; document.getElementById('retLabelNote').hidden = !l; }
+document.addEventListener('change', e => { if (e.target.name === 'retCarrier') drawSpeeds(); if (e.target.name === 'retPay') retToggle(); });
+drawSpeeds(); retToggle();
+</script>
 </div>
 </div>
 </section>
@@ -454,6 +495,7 @@ function renderSum(){
     ['Issues', all('issue').join(', ')],
     ['Photos', pics.length ? pics.length + ' attached' : 'None'],
     shipping() ? ['Shipping', 'You ship it to us' + ($('shipDate').value ? ' on ' + fmtDay($('shipDate').value) : '') + ' · we return it to ' + retAddr()] : ['Drop-off', pick.date && pick.time ? fmtDay(pick.date) + ', ' + fmtTime(pick.time) : ''],
+    ...(shipping() ? [['Return shipping', retService()]] : []),
     ['Contact', $('name').value.trim() + ' · ' + $('phone').value.trim() + ' · ' + val('contact')]
   ];
   $('sum').innerHTML = rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('');
@@ -482,7 +524,8 @@ $('f').addEventListener('submit', e => {
     issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
     date:shipping() ? $('shipDate').value : pick.date, time:pick.time,
     photos: pics,
-    method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value
+    method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value,
+    returnPay: shipping() ? (retPay() === 'label' ? 'Prepaid label from customer' : 'Add to bill') : '', returnService: shipping() ? retService() : ''
   };
   const btn = $('next'); btn.disabled = true; btn.textContent = 'Booking…';
   const ok = r => { btn.disabled = false; finish(r); };
