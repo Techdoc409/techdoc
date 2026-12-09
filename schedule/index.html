@@ -267,7 +267,7 @@ const estMsg = (r, amt) => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tec
 const warrantyEnd = r => { const d = r['Completed on']; if (!/^\d{4}-\d{2}-\d{2}/.test(d || '') || !['Picked up','Shipped back'].includes(r.Status) || /^Declined/.test(r['Estimate response'] || '')) return ''; return addDays(d.slice(0, 10), WARRANTY_DAYS); };
 const CLOSED = ['Picked up','Shipped back','Estimate declined','Cancelled','No-show'];
 const COND = ['Clean / good','Scratches / scuffs','Dents / cracks','Port damage visible','Possible liquid','Prior repair / opened','Missing screws / parts','Data loss risk disclosed'];
-const SLOTS = (() => { const a = []; for (let m = 9 * 60; m <= 19 * 60; m += 15) a.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return a; })();
+const SLOTS = (() => { const a = []; for (let m = 9 * 60; m <= 20 * 60; m += 15) a.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return a; })();
 const PAY_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';   // one link: status, estimate approval, photos and payment
 const TRACK_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';
 const isShip = r => r['How arriving'] === 'Ship in' || r.Time === 'Mail-in';
@@ -509,7 +509,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-09-exp2';
+const BUILD = '2026-12-09-rs1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -518,12 +518,37 @@ const kv = (k, v) => v ? `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></
 const radios = (name, list, val) => `<div class="chips">${list.map(s => `<label><input type="radio" name="${name}" value="${esc(s)}"${s === val ? ' checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>`;
 const field = (label, key, type) => `<label class="fl">${esc(label)}<input class="in" data-k="${esc(key)}" type="${type || 'text'}" value="${esc(cur[key])}"></label>`;
 
+
+/* reschedule: show which times are already booked and text the customer the new time */
+const ACTIVE_OFF = ['Cancelled', 'No-show', 'Picked up', 'Shipped back', 'Estimate declined'];
+function rsInit(r, tel){
+  const dEl = document.querySelector('#pb [data-k="Drop-off date"]'), sel = document.querySelector('#pb select[data-k="Time"]');
+  if (!dEl || !sel) return;
+  if (isShip(r)) { sel.closest('label').style.display = 'none'; }
+  sel.insertAdjacentHTML('afterend', '');
+  const box = sel.closest('.box') || sel.closest('details');
+  box.insertAdjacentHTML('beforeend', '<p class="fine" id="rsNote" style="font-size:13px;color:var(--mute);margin:8px 0 0"></p><div class="acts"><a id="rsText" target="_top">Text customer the new time</a></div>');
+  const draw = () => {
+    const d = dEl.value, keep = sel.value;
+    const same = rows.filter(x => x.Ticket !== r.Ticket && String(x['Drop-off date'] || '').slice(0, 10) === d && !ACTIVE_OFF.includes(x.Status) && !isShip(x));
+    const taken = {}; same.forEach(x => { taken[x.Time] = x; });
+    const list = SLOTS.includes(keep) || !keep ? SLOTS : SLOTS.concat([keep]).sort();
+    sel.innerHTML = list.map(s => { const x = taken[s]; return '<option value="' + esc(s) + '"' + (s === keep ? ' selected' : '') + (x && s !== keep ? ' disabled' : '') + '>' + esc(fmtTime(s)) + (x ? ' \u2014 booked: ' + esc(x.Name) + ' (' + esc(x.Ticket) + ')' : '') + '</option>'; }).join('');
+    const clash = taken[sel.value];
+    $('rsNote').innerHTML = clash ? '<b style="color:#c62127">' + esc(fmtTime(sel.value)) + ' is already booked by ' + esc(clash.Name) + ' (' + esc(clash.Ticket) + '). Pick another time.</b>'
+      : (same.length ? 'Also booked that day: ' + same.sort(byWhen).map(x => esc(fmtTime(x.Time)) + ' ' + esc(x.Name)).join(', ') : 'Nothing else booked that day.');
+    const msg = 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Your ' + r.System + ' drop-off (' + r.Ticket + ') is now ' + (d ? fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' }) : '') + (isShip(r) ? '' : ' at ' + fmtTime(sel.value)) + '. Address: 5623 Carolville Loop, Williston. Reply here if that does not work. Track it: ' + TRACK_URL + encodeURIComponent(r.Ticket);
+    $('rsText').href = 'sms:' + tel + '?&body=' + encodeURIComponent(msg);
+  };
+  dEl.addEventListener('change', draw); sel.addEventListener('change', draw); draw();
+}
 /* shorter ticket screen: quick actions on top, most-used sections open, the rest folded */
 function tidyTicket(r, tel){
   const pb = $('pb'), by = {};
   [...pb.children].filter(b => b.classList.contains('box')).forEach(b => { const h = b.querySelector(':scope > h3'); if (h) by[h.textContent.trim()] = b; });
-  const order = ['Status', 'Estimate', 'Photos', 'Payment', 'Return shipping', 'Console', 'Customer', 'At check-in', 'Reschedule drop-off'];
+  const order = ['Status', 'Reschedule drop-off', 'Estimate', 'Photos', 'Payment', 'Return shipping', 'Console', 'Customer', 'At check-in'];
   const openSet = new Set(['Status', 'Estimate', 'Photos']);
+  if (r.Status === 'Booked') openSet.add('Reschedule drop-off');
   if (['Repair complete (pre-shipment)', 'Ready for pickup'].concat(DONE).includes(r.Status)) openSet.add('Payment');
   if (isShip(r) && r.Status === 'Repair complete (pre-shipment)') openSet.add('Return shipping');
   const bar = document.createElement('div'); bar.className = 'acts qbar';
@@ -574,6 +599,7 @@ ${field('Tracking #', 'Return tracking')}
 ${canEdit ? `<button type="button" class="nb" id="delT" style="width:100%;color:#c62127;margin:0 0 12px">Delete ticket</button>` : ''}
 <div class="box"><h3>Reschedule drop-off</h3><div class="g2">${field('Date', 'Drop-off date', 'date')}<label class="fl">Time<select class="in" data-k="Time">${slots.map(s => `<option value="${esc(s)}"${s === r.Time ? ' selected' : ''}>${esc(fmtTime(s))}</option>`).join('')}</select></label></div></div>`;
   tidyTicket(r, tel);
+  rsInit(r, tel);
   if (!canEdit) $('pb').querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = true; });
   document.querySelector('.save').style.display = canEdit ? '' : 'none';
   $('sheet').classList.add('open');
@@ -920,6 +946,7 @@ $('view').addEventListener('click', e => {
 
 $('save').addEventListener('click', () => {
   const ch = collect();
+  if ((ch['Drop-off date'] !== undefined || ch.Time !== undefined) && $('rsNote') && /already booked/.test($('rsNote').textContent)) { toast('That time is already booked. Pick another time.'); return; }
   if (!Object.keys(ch).length) { toast('No changes'); return close(); }
   const b = $('save'); b.disabled = true; b.textContent = 'Saving…';
   const done = row => { b.disabled = false; b.textContent = 'Save changes'; Object.assign(cur, row); const saved = Object.assign({}, cur); close(); render(); toast('Saved'); askCash(saved); };
