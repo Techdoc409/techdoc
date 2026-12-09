@@ -401,6 +401,7 @@ function render(){
     list.sort(byWhen).reverse();
     h += list.length ? list.slice(0, 100).map(card).join('') : '<div class="empty">No matches.</div>';
   }
+  if (view === 'done' && canEdit) h = '<button type="button" class="nb" data-draw="1" style="width:100%;margin:0 0 12px;min-height:48px;font-weight:700">\ud83c\udf81 Monthly $100 drawing</button>' + h;
   $('view').innerHTML = h;
   if (view === 'search') { const i = $('q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
@@ -502,7 +503,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-09-easy2';
+const BUILD = '2026-12-09-draw1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -630,6 +631,7 @@ $('view').addEventListener('touchend', () => {
   c.dataset.swiped = '1'; setTimeout(() => { delete c.dataset.swiped; }, 350);
 });
 $('view').addEventListener('click', e => {
+  if (e.target.closest('[data-draw]')) { e.stopPropagation(); return openDraw(); }
   const nx = e.target.closest('[data-nx]');
   if (nx) { e.stopPropagation(); return advance(nx.dataset.nx, nx); }
   const d = e.target.closest('[data-del]');
@@ -646,6 +648,42 @@ function askDelete(t){
   $('cfmP').textContent = t + ' · ' + r.Name + ' · ' + r.System + '. It will be removed from the schedule. A copy is kept on the "Deleted" tab of your Bookings sheet.';
   $('cfm').hidden = false; $('cfmYes').onclick = () => doDelete(t); $('cfmNo').focus();
 }
+
+/* monthly $100 review drawing */
+function drawMonths(){ const d = new Date(today + 'T12:00:00'), out = []; for (let i = 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0')); } return out; }
+const monthName = m => new Date(m + '-01T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+function drawPeople(m){
+  const seen = {}, out = [];
+  rows.filter(r => String(r['Drop-off date'] || '').slice(0, 7) === m && !['Cancelled','No-show'].includes(r.Status)).sort(byWhen).forEach(r => {
+    const k = digits10(r.Phone) || r.Name.toLowerCase(); if (seen[k]) return; seen[k] = 1; out.push(r);
+  });
+  return out;
+}
+function openDraw(m){
+  m = m || drawMonths()[0];
+  const ppl = drawPeople(m);
+  $('drawBody').innerHTML = '<label class="fl">Month<select class="in" id="drawM">' + drawMonths().map(x => '<option value="' + x + '"' + (x === m ? ' selected' : '') + '>' + esc(monthName(x)) + '</option>').join('') + '</select></label>'
+    + '<p style="font-size:14px;margin:10px 0 6px">Check everyone who left a Facebook review this month:</p>'
+    + (ppl.length ? '<div class="drawlist">' + ppl.map(r => '<label><input type="checkbox" data-dr="' + esc(r.Ticket) + '"><span>' + esc(r.Name) + ' <small>' + esc(r.Ticket) + '</small></span></label>').join('') + '</div>' : '<p class="fine" style="font-size:13px;color:var(--mute)">No customers this month.</p>')
+    + '<label class="fl">Free entries (people who texted ENTER), one name per line<textarea class="in" id="drawFree" rows="3"></textarea></label>'
+    + '<div id="drawOut"></div>';
+  $('drawBox').hidden = false;
+}
+function doDraw(){
+  const picks = [...document.querySelectorAll('[data-dr]:checked')].map(c => ({ t: c.dataset.dr }));
+  $('drawFree').value.split('\n').map(s => s.trim()).filter(Boolean).forEach(n => picks.push({ n: n }));
+  if (!picks.length) { $('drawOut').innerHTML = '<p style="color:#c62127;font-weight:600">Check at least one person or add a free entry.</p>'; return; }
+  const a = new Uint32Array(1); crypto.getRandomValues(a); const w = picks[a[0] % picks.length];
+  const r = w.t ? rows.find(x => x.Ticket === w.t) : null, name = r ? r.Name : w.n;
+  const msg = 'Hi ' + String(name).split(' ')[0] + ', congratulations! You won the Tech Doc LLC monthly drawing: $100 in credit toward a future repair. It is good for 12 months. Just mention it when you check in.';
+  $('drawOut').innerHTML = '<div class="drawwin"><small>Winner, picked at random from ' + picks.length + ' entr' + (picks.length === 1 ? 'y' : 'ies') + '</small><b>' + esc(name) + '</b>' + (r ? '<span>' + esc(r.Ticket) + ' · ' + esc(r.Phone) + '</span><div class="acts"><a href="sms:' + esc(r.Phone.replace(/[^\d+]/g, '')) + '?&body=' + esc(encodeURIComponent(msg)) + '" target="_top">Text winner</a></div>' : '<span>Text them from the number they used to enter.</span>') + '<p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Add a note on their next ticket so you remember the $100 credit.</p></div>';
+}
+document.body.insertAdjacentHTML('beforeend', '<div class="cfm" id="drawBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="drawT" style="max-height:88vh;overflow:auto"><h3 id="drawT">Monthly $100 drawing</h3><div id="drawBody"></div><div class="cacts"><button type="button" class="nb" id="drawNo">Close</button><button type="button" class="cdel" id="drawGo">Draw a winner</button></div></div></div><style>.drawlist{display:grid;gap:6px;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px}.drawlist label{display:flex;gap:10px;align-items:center;font-size:15px}.drawlist input{width:20px;height:20px}.drawlist small{color:var(--mute)}.drawwin{margin-top:12px;border:2px solid #c62127;border-radius:14px;padding:12px;text-align:center}.drawwin b{display:block;font-size:24px;margin:4px 0}.drawwin small,.drawwin span{display:block;color:var(--mute);font-size:13px}.drawwin .acts{justify-content:center;margin-top:8px}</style>');
+$('drawNo').addEventListener('click', () => { $('drawBox').hidden = true; });
+$('drawGo').addEventListener('click', doDraw);
+$('drawBox').addEventListener('change', e => { if (e.target.id === 'drawM') openDraw(e.target.value); });
+$('drawBox').addEventListener('click', e => { if (e.target.id === 'drawBox') $('drawBox').hidden = true; });
+
 function askDeleteOffer(id){
   const o = ((offerData && offerData.rows) || []).find(x => x['Offer #'] === id); if (!o || !canEdit) return;
   $('cfmT').textContent = 'Delete buy offer?';
