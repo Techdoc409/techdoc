@@ -283,17 +283,33 @@ drawSpeeds(); retToggle();
 <span class="sec">Repair authorization</span><h2>Review and sign</h2>
 <dl class="sum" id="sum"></dl>
 <ul class="terms">
-<li>I authorize Tech Doc LLC (Williston, ND) to inspect, diagnose, and — if I approve the estimate — repair the device listed. Estimates may change if hidden damage is found; extra work needs my approval by phone, text, or email.</li>
-<li>If diagnosing the problem takes more than one hour, there may be a $30 diagnostic fee.</li>
-<li>Repair is not guaranteed. HDMI ports, logic boards, and stick drift cannot always be restored. I still owe agreed diagnostic time and any parts installed at my request. Data, saves, and accounts are my responsibility; Tech Doc LLC is not liable for lost storage or account access.</li>
-<li>Parts may be new, OEM, or aftermarket. Replaced parts may be kept unless I ask for them back at drop-off. Devices not picked up within 30 days after notice that work is done or the estimate was declined may be treated as abandoned and used to recover unpaid charges.</li>
-<li>Completed repairs carry a 60-day warranty on the work Tech Doc LLC performed, starting the day the console is picked up or shipped back. The warranty is void if the console shows tampering, or has been opened or repaired by anyone else, before or after our repair. It does not cover new or unrelated problems, drops, or liquid damage.</li>
-<li>Prices include card and payment-app (PayPal, Venmo, Cash App) processing fees. Customers who pay in cash get 3% off. Parts are charged North Dakota sales tax; labor is not.</li>
-<li>I confirm the items listed are the only accessories I will leave with the console. Tech Doc LLC will note the console's condition with me at drop-off.</li>
-<li><b>Privacy and information:</b> All information in this app, both Tech Doc LLC's (prices, estimates, photos, messages, and business details) and mine (my name, phone, email, address, photos, and device details), is confidential and may not be redistributed, shared, copied for resale, or sold by anyone. Tech Doc LLC uses my information only to handle my repair, contact me about it, and run the monthly drawing, and will never sell, rent, trade, or redistribute it. It is shared only when needed to finish my repair (for example, a shipping carrier returning my device or a payment service processing my payment) or when required by law. By using this app, I agree not to redistribute or sell Tech Doc LLC's information.</li>
-<li id="shipTerm" hidden>If I ship my console, I'm responsible for packing it safely and for the shipment until it arrives. Tech Doc LLC will note and photograph its condition when it arrives and will ship it back to the address I gave. I pay the cost of return shipping. Tech Doc LLC is not responsible for damage that happens during shipping, to or from the shop.</li>
+<li><b>Estimate first.</b> No repair starts until I approve the estimate. Any extra work needs my OK.</li>
+<li><b>$30 diagnostic fee</b> may apply if diagnosis takes over an hour.</li>
+<li><b>No guarantee, no data liability.</b> Some damage can't be fixed. My data, saves, and accounts are my responsibility.</li>
+<li><b>60-day warranty</b> on the work done. Void if anyone else opens the device.</li>
+<li><b>Pick up within 30 days</b> of notice, or the device may be treated as abandoned.</li>
+<li id="shipTermS" hidden><b>Shipping:</b> I pack it safely and pay return shipping. Tech Doc LLC isn't responsible for carrier damage.</li>
+<li><b>Privacy:</b> Information in this app, ours and yours, is confidential and won't be sold or redistributed.</li>
 </ul>
-<label class="ack"><input type="checkbox" id="agree"><span>I've read and agree to the repair authorization above.</span></label>
+<details class="fullterms"><summary>Read full terms</summary>
+<ol class="terms">
+<li>I authorize Tech Doc LLC (Williston, ND) to inspect, diagnose, and, if I approve the estimate, repair the device listed. Estimates may change if hidden damage is found; extra work needs my approval by phone, text, or email.</li>
+<li>If diagnosis takes more than one hour, a $30 diagnostic fee may apply.</li>
+<li>Repair is not guaranteed. HDMI ports, logic boards, and stick drift can't always be restored. I still owe agreed diagnostic time and any parts installed at my request. Data, saves, and accounts are my responsibility; Tech Doc LLC is not liable for lost storage or account access.</li>
+<li>Parts may be new, OEM, or aftermarket. Replaced parts may be kept unless I ask for them at drop-off. I confirm the accessories listed are the only ones I'm leaving, and Tech Doc LLC will note the device's condition with me at drop-off.</li>
+<li>Devices not picked up within 30 days after notice that work is done or the estimate was declined may be treated as abandoned and used to recover unpaid charges.</li>
+<li>Completed repairs carry a 60-day warranty on the work Tech Doc LLC performed, starting the day the device is picked up or shipped back. It is void if the device shows tampering or was opened or repaired by anyone else, and does not cover new or unrelated problems, drops, or liquid damage.</li>
+<li>Prices include card and payment-app processing fees; paying cash gets 3% off. Parts are charged North Dakota sales tax; labor is not.</li>
+<li>Information in this app, both Tech Doc LLC's and mine, is confidential and may not be redistributed or sold by anyone. Tech Doc LLC uses mine only for my repair, contacting me, and the monthly drawing, and shares it only when needed to finish my repair (such as a shipping carrier or payment service) or when required by law.</li>
+<li id="shipTerm" hidden>If I ship my device, I'm responsible for packing it safely and for the shipment until it arrives. Tech Doc LLC will note and photograph its condition on arrival and ship it back to the address I gave. I pay return shipping. Tech Doc LLC is not responsible for damage during shipping to or from the shop.</li>
+</ol>
+</details>
+<style>
+.fullterms{margin:0 0 14px;font-size:14px}
+.fullterms summary{cursor:pointer;font-weight:600;padding:4px 0 8px;color:var(--ink)}
+.fullterms ol.terms{padding-left:30px}
+</style>
+<label class="ack"><input type="checkbox" id="agree"><span>I've read and agree to the repair terms above, including the full terms.</span></label>
 <label class="ack"><input type="checkbox" id="adult"><span>I am 18+ and the owner or authorized agent of this device.</span></label>
 <label class="f" for="signName">Type your full name to sign</label>
 <input class="in" id="signName" autocomplete="name" maxlength="80" style="font-family:Archivo,sans-serif;font-size:18px">
@@ -528,7 +544,7 @@ function setMethod(){
   $('dropPart').hidden = sh; $('shipPart').hidden = !sh;
   $('s3tag').textContent = sh ? 'Shipping' : 'Drop-off';
   $('shipDate').min = new Date().toLocaleDateString('en-CA'); $('shipTo').textContent = shipTo() || "We'll text you our shipping address right after you book.";
-  $('shipTerm').hidden = !sh;
+  $('shipTerm').hidden = !sh; $('shipTermS').hidden = !sh;
   $('pinNote').textContent = sh ? "If we need your console's password or PIN, we'll ask you by phone. Please don't enter it here." : "Have your console's password or PIN ready at drop-off. Please don't enter it here.";
   showErr('');
 }
