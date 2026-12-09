@@ -123,6 +123,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <button role="tab" data-v="done">Completed</button>
 <button role="tab" data-v="sales">Sales</button>
 <button role="tab" data-v="buy">Buy offers</button>
+<button role="tab" data-v="exp">Expenses</button>
 <button role="tab" data-v="search">Search</button>
 </nav>
 </header>
@@ -372,6 +373,9 @@ function render(){
       if (list.length) h += `<div class="day-h"><span>${esc(s)}</span><span>${list.length}</span></div>` + list.map(card).join('');
     });
     if (!h) h = '<div class="empty">No consoles in the shop right now.</div>';
+  } else if (view === 'exp') {
+    h = '<div class="empty">Loading expenses\u2026</div>';
+    setTimeout(loadExp, 0);
   } else if (view === 'buy') {
     h = '<div class="empty">Loading buy offers\u2026</div>';
     setTimeout(loadOffers, 0);
@@ -503,7 +507,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-09-draw1';
+const BUILD = '2026-12-09-exp1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -683,6 +687,60 @@ $('drawNo').addEventListener('click', () => { $('drawBox').hidden = true; });
 $('drawGo').addEventListener('click', doDraw);
 $('drawBox').addEventListener('change', e => { if (e.target.id === 'drawM') openDraw(e.target.value); });
 $('drawBox').addEventListener('click', e => { if (e.target.id === 'drawBox') $('drawBox').hidden = true; });
+
+
+/* ===== Expenses (parts, tools, equipment) for tax write-offs ===== */
+let expYear = 0, expData = null, expPic = '';
+const m2 = v => '$' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function loadExp(){
+  gs.run.withSuccessHandler(d => { expData = d; if (view === 'exp') $('view').innerHTML = expHtml(d); })
+    .withFailureHandler(e => { if (view === 'exp') $('view').innerHTML = '<div class="empty">' + esc((e && e.message) || 'Could not load expenses.') + '</div>'; }).getExpenses(expYear || undefined);
+}
+function expHtml(d){
+  const mo = Number(today.slice(5, 7)) - 1, sameYear = String(d.year) === today.slice(0, 4);
+  const cats = Object.keys(d.byCat).sort((a, b) => d.byCat[b] - d.byCat[a]);
+  let h = '<details class="box" open><summary><h3>\u2795 Add an expense</h3></summary>'
+    + '<div class="g2"><label class="fl">Amount $<input class="in" id="exAmt" inputmode="decimal" placeholder="0.00"></label><label class="fl">Date<input class="in" id="exDate" type="date" value="' + today + '"></label></div>'
+    + '<label class="fl">Category<select class="in" id="exCat">' + d.cats.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></label>'
+    + '<div class="g2"><label class="fl">Store / vendor<input class="in" id="exVen" placeholder="e.g. Amazon, iFixit"></label><label class="fl">Paid with<select class="in" id="exPay"><option>Card</option><option>Cash</option><option>PayPal</option><option>Cash App</option><option>Venmo</option><option>Other</option></select></label></div>'
+    + '<label class="fl">What you bought<input class="in" id="exWhat" placeholder="e.g. PS5 HDMI port x5"></label>'
+    + '<label class="fl">For ticket # <small style="color:var(--mute)">(optional)</small><input class="in" id="exTk" placeholder="TD-1028" autocapitalize="characters"></label>'
+    + '<div id="exPrev" style="margin:8px 0 0"></div>'
+    + '<div class="acts"><label class="nb" style="cursor:pointer">\ud83d\udcf7 Receipt photo<input type="file" id="exPic" accept="image/*" hidden></label><button type="button" class="nb" id="exSave" style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Save expense</button></div></details>';
+  h += '<div class="box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Spent in ' + d.year + '</h3>'
+    + (d.years.length > 1 ? '<select class="in" id="exYear" style="width:auto;min-height:36px;padding:4px 8px">' + d.years.map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select>' : '') + '</div>'
+    + '<div style="font-family:Archivo,sans-serif;font-size:30px;margin:6px 0">' + m2(d.total) + '</div>'
+    + (sameYear ? '<p class="fine" style="font-size:13px;color:var(--mute);margin:0 0 8px">This month: ' + m2(d.byMonth[mo]) + '</p>' : '')
+    + (cats.length ? cats.map(c => kv(c, m2(d.byCat[c]))).join('') : '<p class="fine" style="font-size:13px;color:var(--mute)">Nothing logged yet.</p>')
+    + '<div class="acts"><a href="' + esc(d.url) + '" target="_blank" rel="noopener">Open the Expenses sheet</a></div></div>';
+  h += '<div class="day-h"><span>Expenses</span><span>' + d.list.length + '</span></div>';
+  h += d.list.length ? d.list.map(x => '<div class="box exrow"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(x.what || x.category) + '</b><b>' + m2(x.amount) + '</b></div>'
+      + '<div class="fine" style="font-size:13px;color:var(--mute)">' + esc(fmtDay(x.date)) + ' · ' + esc(x.category) + (x.vendor ? ' · ' + esc(x.vendor) : '') + (x.ticket ? ' · ' + esc(x.ticket) : '') + '</div>'
+      + '<div class="acts" style="margin-top:6px">' + (x.receipt ? '<a href="' + esc(x.receipt) + '" target="_blank" rel="noopener">Receipt</a>' : '') + (x.auto ? '<span class="fine" style="font-size:12px;color:var(--mute)">From Buy offers</span>' : '<button type="button" class="nb" data-exdel="' + esc(x.id) + '">Delete</button>') + '</div></div>').join('')
+    : '<div class="empty">No expenses for ' + d.year + ' yet.</div>';
+  return h;
+}
+$('view').addEventListener('change', e => {
+  if (e.target.id === 'exYear') { expYear = Number(e.target.value); $('view').innerHTML = '<div class="empty">Loading\u2026</div>'; loadExp(); }
+  if (e.target.id === 'exPic' && e.target.files[0]) { shrink(e.target.files[0]).then(u => { expPic = u; $('exPrev').innerHTML = '<img src="' + u + '" alt="Receipt" style="max-width:120px;border-radius:8px"> <small style="color:var(--mute)">Receipt attached</small>'; }).catch(() => toast('Could not read that photo')); }
+});
+$('view').addEventListener('click', e => {
+  if (e.target.id === 'exSave') {
+    const b = e.target, amt = num($('exAmt').value);
+    if (!(amt > 0)) { toast('Enter the amount'); $('exAmt').focus(); return; }
+    b.disabled = true; b.textContent = 'Saving\u2026';
+    gs.run.withSuccessHandler(() => { expPic = ''; toast('Expense saved'); loadExp(); })
+      .withFailureHandler(er => { b.disabled = false; b.textContent = 'Save expense'; toast('Not saved: ' + (er && er.message || 'error')); })
+      .addExpense({ amount: amt, date: $('exDate').value, category: $('exCat').value, vendor: $('exVen').value, paidWith: $('exPay').value, what: $('exWhat').value, ticket: $('exTk').value, receipt: expPic });
+    return;
+  }
+  const d = e.target.closest('[data-exdel]'); if (!d) return;
+  const x = (expData && expData.list || []).find(o => o.id === d.dataset.exdel); if (!x) return;
+  $('cfmT').textContent = 'Delete expense?';
+  $('cfmP').textContent = m2(x.amount) + ' · ' + (x.what || x.category) + ' · ' + fmtDay(x.date) + '. The receipt photo stays in your Drive.';
+  $('cfm').hidden = false; $('cfmNo').focus();
+  $('cfmYes').onclick = () => { $('cfm').hidden = true; gs.run.withSuccessHandler(() => { toast('Deleted'); loadExp(); }).withFailureHandler(er => toast('Not deleted: ' + (er && er.message || 'error'))).deleteExpense(x.id); };
+});
 
 function askDeleteOffer(id){
   const o = ((offerData && offerData.rows) || []).find(x => x['Offer #'] === id); if (!o || !canEdit) return;
