@@ -79,10 +79,8 @@ textarea.in{min-height:110px;resize:vertical}
 <section class="step" data-step="1">
 <span class="sec">Console / device</span><h2>What are you bringing in?</h2>
 <div class="chips" id="systems"></div>
-<div class="two">
-<div><label class="f" for="model">Model / color <em>(optional)</em></label><input class="in" id="model" maxlength="80" placeholder="e.g. Slim, white" autocomplete="off"></div>
-<div><label class="f" for="serial">Serial # <em>(optional)</em></label><input class="in" id="serial" maxlength="60" autocomplete="off" autocapitalize="characters"></div>
-</div>
+<label class="f" for="model">Model / color <em>(optional)</em></label><input class="in" id="model" maxlength="80" placeholder="e.g. Slim, white" autocomplete="off">
+<input type="hidden" id="serial" value="">
 <label class="f">What will you leave with it?</label>
 <div class="chips" id="items"></div>
 <label class="f" for="otherItems">Other items <em>(optional)</em></label>
@@ -94,12 +92,23 @@ textarea.in{min-height:110px;resize:vertical}
 <p class="note">Check all that apply.</p>
 <div class="chips" id="issues"></div>
 <p class="note" style="margin-top:18px">A few quick questions. They help us diagnose it and protect your repair. If finding the problem takes more than one hour, there may be a $30 diagnostic fee.</p>
-<label class="f">Has it been opened or repaired before?</label>
-<div class="chips" role="radiogroup" aria-label="Has it been opened or repaired before?"><label class="chip"><input type="radio" name="opened" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="opened" value="No"><span>No</span></label><label class="chip"><input type="radio" name="opened" value="Not sure"><span>Not sure</span></label></div>
-<label class="f">Any chance of liquid damage?</label>
-<div class="chips" role="radiogroup" aria-label="Any chance of liquid damage?"><label class="chip"><input type="radio" name="liquid" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="liquid" value="No"><span>No</span></label><label class="chip"><input type="radio" name="liquid" value="Not sure"><span>Not sure</span></label></div>
-<label class="f">Has it been dropped?</label>
-<div class="chips" role="radiogroup" aria-label="Has it been dropped?"><label class="chip"><input type="radio" name="dropped" value="Yes"><span>Yes</span></label><label class="chip"><input type="radio" name="dropped" value="No"><span>No</span></label><label class="chip"><input type="radio" name="dropped" value="Not sure"><span>Not sure</span></label></div>
+<div class="hist">
+<div class="hrow"><span>Opened or repaired before?</span><div class="hseg" role="radiogroup" aria-label="Opened or repaired before?"><label><input type="radio" name="opened" value="Yes"><span>Yes</span></label><label><input type="radio" name="opened" value="No"><span>No</span></label><label><input type="radio" name="opened" value="Not sure"><span>Not sure</span></label></div></div>
+<div class="hrow"><span>Any liquid damage?</span><div class="hseg" role="radiogroup" aria-label="Any liquid damage?"><label><input type="radio" name="liquid" value="Yes"><span>Yes</span></label><label><input type="radio" name="liquid" value="No"><span>No</span></label><label><input type="radio" name="liquid" value="Not sure"><span>Not sure</span></label></div></div>
+<div class="hrow"><span>Ever been dropped?</span><div class="hseg" role="radiogroup" aria-label="Ever been dropped?"><label><input type="radio" name="dropped" value="Yes"><span>Yes</span></label><label><input type="radio" name="dropped" value="No"><span>No</span></label><label><input type="radio" name="dropped" value="Not sure"><span>Not sure</span></label></div></div>
+</div>
+<style>
+.hist{border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin:10px 0 4px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;font-weight:500}
+.hrow:last-child{border-bottom:0}
+.hseg{display:flex;flex:none;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.hseg label{position:relative;cursor:pointer}
+.hseg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.hseg span{display:block;padding:8px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.hseg label+label span{border-left:1.5px solid var(--line)}
+.hseg input:checked+span{background:var(--acc);color:var(--accInk)}
+.hseg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:-2px}
+</style>
 <label class="f" for="details">Describe the problem <em>(optional)</em></label>
 <textarea class="in" id="details" maxlength="1500" placeholder="When did it start? Was it dropped, moved or near liquid? Anything you've already tried?"></textarea>
 <style>
@@ -110,9 +119,14 @@ textarea.in{min-height:110px;resize:vertical}
 .addp{display:flex;align-items:center;justify-content:center;min-height:48px;border:1.5px dashed var(--line);border-radius:12px;font-weight:600;cursor:pointer;color:var(--acc)}
 </style>
 <label class="f">Photos <em>(optional, up to 5)</em></label>
-<p class="note" style="margin:0 0 8px">Show us the damage, the port, or the error on screen.</p>
 <div class="phs" id="phs"></div>
-<label class="addp" id="addp"><input type="file" id="phIn" accept="image/*" multiple hidden>+ Add photos</label>
+<label class="addp bigp" id="addp"><input type="file" id="phIn" accept="image/*" multiple hidden><span class="pic">📷</span><span><b>Take or add photos</b><small>Damage up close · the port or board · any error on screen · the serial sticker</small></span></label>
+<style>
+.bigp{min-height:76px;gap:14px;padding:12px 16px;border-width:2px;text-align:left;justify-content:flex-start}
+.bigp .pic{font-size:30px;line-height:1}
+.bigp b{display:block;font-size:17px}
+.bigp small{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:2px}
+</style>
 </section>
 
 <style>
@@ -247,6 +261,7 @@ drawSpeeds(); retToggle();
 </style>
 <section class="step" data-step="4">
 <span class="sec">Customer</span><h2>How do we reach you?</h2>
+<p class="note" id="meNote" hidden style="margin:0 0 6px">Welcome back! We filled in your info from last time. <button type="button" id="meClear" style="border:0;background:none;color:var(--acc);font:inherit;font-weight:600;padding:0;cursor:pointer;text-decoration:underline">Not you? Clear it</button></p>
 <label class="f" for="name">Name</label>
 <input class="in" id="name" autocomplete="name" maxlength="80" required>
 <label class="f" for="phone">Phone</label>
@@ -262,11 +277,7 @@ drawSpeeds(); retToggle();
 <label class="chip"><input type="radio" name="contact" value="Call"><span>Call</span></label>
 <label class="chip"><input type="radio" name="contact" value="Email"><span>Email</span></label>
 </div>
-<label class="f">Notify me when it's ready?</label>
-<div class="seg">
-<label class="chip"><input type="radio" name="notify" value="Yes" checked><span>Yes</span></label>
-<label class="chip"><input type="radio" name="notify" value="No"><span>No</span></label>
-</div>
+<input type="radio" name="notify" value="Yes" checked hidden>
 </section>
 
 <style>
@@ -311,8 +322,7 @@ drawSpeeds(); retToggle();
 .fullterms summary{cursor:pointer;font-weight:600;padding:4px 0 8px;color:var(--ink)}
 .fullterms ol.terms{padding-left:30px}
 </style>
-<label class="ack"><input type="checkbox" id="agree"><span>I've read and agree to the repair terms above, including the full terms.</span></label>
-<label class="ack"><input type="checkbox" id="adult"><span>I am 18+ and the owner or authorized agent of this device.</span></label>
+<label class="ack"><input type="checkbox" id="agree"><span>I agree to the repair terms above (including the full terms), and I'm 18+ and the owner or authorized agent of this device.</span></label>
 <label class="f" for="signName">Type your full name to sign</label>
 <input class="in" id="signName" autocomplete="name" maxlength="80" style="font-family:Archivo,sans-serif;font-size:18px">
 <p class="note" style="margin:8px 0 0" id="pinNote">Have your console's password or PIN ready at drop-off. Please don't enter it here.</p>
@@ -532,8 +542,7 @@ function check(){
     if (val('contact') === 'Email' && !em) return 'Add your email, or choose text or call.';
   }
   if (step === 5) {
-    if (!$('agree').checked) return 'Please agree to the repair authorization.';
-    if (!$('adult').checked) return 'Please confirm you are 18+ and the owner or authorized agent.';
+    if (!$('agree').checked) return 'Please check the box to agree to the terms.';
     if ($('signName').value.trim().length < 2) return 'Type your full name to sign.';
   }
   return '';
@@ -587,7 +596,7 @@ $('f').addEventListener('submit', e => {
   const form = {
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
-    issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('adult').checked, signName:$('signName').value,
+    issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('agree').checked, signName:$('signName').value,
     date:shipping() ? $('shipDate').value : pick.date, time:pick.time,
     photos: pics,
     method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value,
@@ -606,6 +615,7 @@ $('f').addEventListener('submit', e => {
 });
 
 function finish(r){
+  saveMe();
   $('f').style.display = 'none';
   $('dTicket').textContent = r.ticket;
   const sh = !!r.ship;
@@ -635,11 +645,23 @@ function finish(r){
 }
 
 $('again').addEventListener('click', () => {
-  $('f').reset(); pick = { date:'', time:'' }; pics = []; renderPics(); setMethod();
+  $('f').reset(); pick = { date:'', time:'' }; pics = []; renderPics(); fillMe(); setMethod();
   $('done').classList.remove('show'); $('f').style.display = '';
   load(); go(1);
 });
 
+/* remember returning customers on this device */
+const ME_KEY = 'td_me', ME_F = ['name','phone','email','shipStreet','shipCity','shipState','shipZip'];
+function saveMe(){ try { const o = {}; ME_F.forEach(k => { o[k] = $(k).value.trim(); }); o.contact = val('contact'); localStorage.setItem(ME_KEY, JSON.stringify(o)); } catch (e) {} }
+function fillMe(){
+  let o = null; try { o = JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch (e) {}
+  if (!o || !o.name) { $('meNote').hidden = true; return; }
+  ME_F.forEach(k => { if (o[k] && !$(k).value) $(k).value = o[k]; });
+  const c = document.querySelector('input[name=contact][value="' + o.contact + '"]'); if (c) c.checked = true;
+  $('meNote').hidden = false;
+}
+$('meClear').addEventListener('click', () => { try { localStorage.removeItem(ME_KEY); } catch (e) {} ME_F.forEach(k => { $(k).value = ''; }); $('meNote').hidden = true; $('name').focus(); });
+fillMe();
 setMethod();
 go(1);
 load();
