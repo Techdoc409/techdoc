@@ -181,6 +181,17 @@ button.stat{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%
 .pb{padding:14px 14px 100px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .box h3{font-size:15px;margin:0 0 8px}
+details.box>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;margin:-12px -14px;padding:12px 14px}
+details.box>summary::-webkit-details-marker{display:none}
+details.box>summary h3{margin:0}
+details.box>summary::after{content:'▸';color:var(--mute);font-size:14px}
+details.box[open]>summary{margin-bottom:-4px}
+details.box[open]>summary::after{content:'▾'}
+.qbar{margin:0 0 12px;align-items:center;flex-wrap:wrap}
+.qbar .qinfo{flex-basis:100%;font-size:13px;color:var(--mute)}
+.sw .nx{position:absolute;right:10px;bottom:10px;z-index:2;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;cursor:pointer}
+.sw .nx:disabled{opacity:.6}
+.sw .card.open~.nx{display:none}
 .kv{display:flex;gap:10px;padding:3px 0;font-size:15px}
 .kv dt{flex:none;width:96px;color:var(--mute)}
 .kv dd{margin:0;overflow-wrap:anywhere}
@@ -299,8 +310,27 @@ function load(){
 
 function card(r){
   const closed = CLOSED.includes(r.Status);
-  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button></div>`;
+  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button>${canEdit && nextStatus(r) ? `<button type="button" class="nx" data-nx="${esc(r.Ticket)}">${esc(nxLabel(nextStatus(r)))} →</button>` : ''}</div>`;
 }
+/* one-tap next status */
+function nextStatus(r){
+  const ship = isShip(r), s = r.Status;
+  const flow = { 'Booked': 'Checked in', 'Checked in': 'Diagnosing', 'Diagnosing': 'Waiting on approval', 'Approved': 'In repair', 'Waiting on parts': 'In repair',
+    'In repair': 'Testing', 'Testing': ship ? 'Repair complete (pre-shipment)' : 'Ready for pickup', 'Repair complete (pre-shipment)': 'Shipped back', 'Ready for pickup': 'Picked up' };
+  return flow[s] || '';
+}
+const nxLabel = s => ({ 'Waiting on approval': 'Send estimate', 'Repair complete (pre-shipment)': 'Repair done', 'Ready for pickup': 'Ready', 'Shipped back': 'Shipped' }[s] || s);
+function advance(t, btn){
+  const r = rows.find(x => x.Ticket === t), to = r && nextStatus(r); if (!to) return;
+  if (to === 'Waiting on approval') { open(t); toast('Enter labor and parts, then tap Send estimate'); return; }
+  if (to === 'Shipped back' && !r['Return tracking']) { open(t); toast('Add the tracking #, then set Shipped back'); return; }
+  btn.disabled = true; btn.textContent = 'Saving…';
+  gs.run.withSuccessHandler(row => {
+    Object.assign(r, row || { Status: to }); render(); toast(r.Ticket + ' → ' + to);
+    if (DONE.includes(to) && !isPaid(r)) setTimeout(() => askCash(r), 400);
+  }).withFailureHandler(e => { btn.disabled = false; toast('Not saved: ' + (e && e.message || 'error')); }).updateBooking(t, { Status: to });
+}
+
 
 let upRange = 'all';
 function render(){
@@ -472,7 +502,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-08-up2';
+const BUILD = '2026-12-09-easy1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -481,6 +511,26 @@ const kv = (k, v) => v ? `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></
 const radios = (name, list, val) => `<div class="chips">${list.map(s => `<label><input type="radio" name="${name}" value="${esc(s)}"${s === val ? ' checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>`;
 const field = (label, key, type) => `<label class="fl">${esc(label)}<input class="in" data-k="${esc(key)}" type="${type || 'text'}" value="${esc(cur[key])}"></label>`;
 
+/* shorter ticket screen: quick actions on top, most-used sections open, the rest folded */
+function tidyTicket(r, tel){
+  const pb = $('pb'), by = {};
+  [...pb.children].filter(b => b.classList.contains('box')).forEach(b => { const h = b.querySelector(':scope > h3'); if (h) by[h.textContent.trim()] = b; });
+  const order = ['Status', 'Estimate', 'Photos', 'Payment', 'Return shipping', 'Console', 'Customer', 'At check-in', 'Reschedule drop-off'];
+  const openSet = new Set(['Status', 'Estimate', 'Photos']);
+  if (['Repair complete (pre-shipment)', 'Ready for pickup'].concat(DONE).includes(r.Status)) openSet.add('Payment');
+  if (isShip(r) && r.Status === 'Repair complete (pre-shipment)') openSet.add('Return shipping');
+  const bar = document.createElement('div'); bar.className = 'acts qbar';
+  bar.innerHTML = '<a href="tel:' + esc(tel) + '" target="_top">Call</a><a href="sms:' + esc(tel) + '" target="_top">Text</a>' + (r.Email ? '<a href="mailto:' + esc(r.Email) + '" target="_top">Email</a>' : '') + '<span class="qinfo">' + esc(r.System) + ' · ' + esc(r['Reported issues'] || '') + '</span>';
+  pb.prepend(bar);
+  order.forEach(name => {
+    const b = by[name]; if (!b) return;
+    const d = document.createElement('details'); d.className = 'box'; d.open = openSet.has(name);
+    const s = document.createElement('summary'); s.appendChild(b.querySelector(':scope > h3')); d.appendChild(s);
+    while (b.firstChild) d.appendChild(b.firstChild);
+    b.remove(); pb.appendChild(d);
+  });
+  const del = $('delT'); if (del) pb.appendChild(del);
+}
 function open(t){
   cur = rows.find(r => r.Ticket === t); if (!cur) return;
   const r = cur, tel = r.Phone.replace(/[^\d+]/g, ''), cond = (r['Condition at check-in'] || '').split(', ');
@@ -516,6 +566,7 @@ ${field('Tracking #', 'Return tracking')}
 <label class="fl">Staff notes<textarea class="in" data-k="Staff notes">${esc(r['Staff notes'])}</textarea></label></div>
 ${canEdit ? `<button type="button" class="nb" id="delT" style="width:100%;color:#c62127;margin:0 0 12px">Delete ticket</button>` : ''}
 <div class="box"><h3>Reschedule drop-off</h3><div class="g2">${field('Date', 'Drop-off date', 'date')}<label class="fl">Time<select class="in" data-k="Time">${slots.map(s => `<option value="${esc(s)}"${s === r.Time ? ' selected' : ''}>${esc(fmtTime(s))}</option>`).join('')}</select></label></div></div>`;
+  tidyTicket(r, tel);
   if (!canEdit) $('pb').querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = true; });
   document.querySelector('.save').style.display = canEdit ? '' : 'none';
   $('sheet').classList.add('open');
@@ -579,6 +630,8 @@ $('view').addEventListener('touchend', () => {
   c.dataset.swiped = '1'; setTimeout(() => { delete c.dataset.swiped; }, 350);
 });
 $('view').addEventListener('click', e => {
+  const nx = e.target.closest('[data-nx]');
+  if (nx) { e.stopPropagation(); return advance(nx.dataset.nx, nx); }
   const d = e.target.closest('[data-del]');
   if (d) { e.stopPropagation(); return askDelete(d.dataset.del); }
   const od = e.target.closest('[data-ofdel]');
