@@ -268,9 +268,23 @@ drawSpeeds(); retToggle();
 <input class="in" id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required>
 <label class="f" for="email">Email <em>(optional, for a confirmation)</em></label>
 <input class="in" id="email" type="email" autocomplete="email" maxlength="120">
-<label class="f" for="referredBy">Referred by a friend? <em>(optional)</em></label>
-<input class="in" id="referredBy" maxlength="80" placeholder="Their name or phone number">
+<label class="f" for="heard">How did you hear about us? <em>(optional)</em></label>
+<select class="in" id="heard">
+<option value="">Choose one</option>
+<option>Facebook</option>
+<option>Google</option>
+<option>A friend or family member</option>
+<option>Flyer</option>
+<option>Drove by / saw the sign</option>
+<option>Returning customer</option>
+<option>Other</option>
+</select>
+<div id="refWrap" hidden>
+<label class="f" for="referredBy">Friend's name or phone <em>(optional)</em></label>
+<input class="in" id="referredBy" maxlength="80" placeholder="So you both get $10 off">
 <p class="note" style="margin:6px 0 0">You both get $10 off your repairs.</p>
+</div>
+<script>document.getElementById('heard').addEventListener('change', e => { const f = e.target.value === 'A friend or family member'; document.getElementById('refWrap').hidden = !f; if (!f) document.getElementById('referredBy').value = ''; });</script>
 <label class="f">Preferred contact</label>
 <div class="seg">
 <label class="chip"><input type="radio" name="contact" value="Text" checked><span>Text</span></label>
@@ -596,7 +610,7 @@ $('f').addEventListener('submit', e => {
   const form = {
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:$('model').value, serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
-    issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('agree').checked, signName:$('signName').value,
+    issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, heardFrom:$('heard').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('agree').checked, signName:$('signName').value,
     date:shipping() ? $('shipDate').value : pick.date, time:pick.time,
     photos: pics,
     method: shipping() ? 'ship' : 'drop', shipStreet:$('shipStreet').value, shipCity:$('shipCity').value, shipState:$('shipState').value, shipZip:$('shipZip').value,
