@@ -192,6 +192,8 @@ details.box[open]>summary::after{content:'▾'}
 .qbar .qinfo{flex-basis:100%;font-size:13px;color:var(--mute)}
 .sw .nx{position:absolute;right:10px;bottom:10px;z-index:2;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;cursor:pointer}
 .sw .nx:disabled{opacity:.6}
+.rsacts{display:grid !important;grid-template-columns:1fr;gap:8px}
+.rsacts>*{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:12px;font-size:16px}
 .rvw{border-top:1px solid var(--line);padding:10px 0}
 .rvw:first-of-type{border-top:0}
 .sw .card.open~.nx{display:none}
@@ -515,7 +517,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-09-rs3';
+const BUILD = '2026-12-09-rs4';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -533,7 +535,7 @@ function rsInit(r, tel){
   if (isShip(r)) { sel.closest('label').style.display = 'none'; }
   sel.insertAdjacentHTML('afterend', '');
   const box = sel.closest('.box') || sel.closest('details');
-  box.insertAdjacentHTML('beforeend', '<p class="fine" id="rsNote" style="font-size:13px;color:var(--mute);margin:8px 0 0"></p><div class="acts"><button type="button" class="nb" id="rsSave" style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Move booking to this time</button><a id="rsText" target="_top" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Text customer the new time</a></div>');
+  box.insertAdjacentHTML('beforeend', '<p class="fine" id="rsNote" style="font-size:13px;color:var(--mute);margin:8px 0 0"></p><div class="acts rsacts"><button type="button" class="nb" id="rsSave" style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Move booking to this time</button><a id="rsText" target="_top" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Text customer the new time</a></div>');
   $('rsSave').addEventListener('click', () => {
     const d = dEl.value, tm = isShip(r) ? r.Time : sel.value, b = $('rsSave');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Pick a date'); return; }
