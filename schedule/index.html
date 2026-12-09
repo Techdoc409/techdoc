@@ -192,6 +192,8 @@ details.box[open]>summary::after{content:'▾'}
 .qbar .qinfo{flex-basis:100%;font-size:13px;color:var(--mute)}
 .sw .nx{position:absolute;right:10px;bottom:10px;z-index:2;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;cursor:pointer}
 .sw .nx:disabled{opacity:.6}
+.rvw{border-top:1px solid var(--line);padding:10px 0}
+.rvw:first-of-type{border-top:0}
 .sw .card.open~.nx{display:none}
 .kv{display:flex;gap:10px;padding:3px 0;font-size:15px}
 .kv dt{flex:none;width:96px;color:var(--mute)}
@@ -507,7 +509,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-09-exp1';
+const BUILD = '2026-12-09-exp2';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -699,7 +701,7 @@ function loadExp(){
 function expHtml(d){
   const mo = Number(today.slice(5, 7)) - 1, sameYear = String(d.year) === today.slice(0, 4);
   const cats = Object.keys(d.byCat).sort((a, b) => d.byCat[b] - d.byCat[a]);
-  let h = '<details class="box" open><summary><h3>\u2795 Add an expense</h3></summary>'
+  let h = reviewHtml(d) + '<details class="box"' + ((d.review || []).length ? '' : ' open') + '><summary><h3>\u2795 Add an expense</h3></summary>'
     + '<div class="g2"><label class="fl">Amount $<input class="in" id="exAmt" inputmode="decimal" placeholder="0.00"></label><label class="fl">Date<input class="in" id="exDate" type="date" value="' + today + '"></label></div>'
     + '<label class="fl">Category<select class="in" id="exCat">' + d.cats.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></label>'
     + '<div class="g2"><label class="fl">Store / vendor<input class="in" id="exVen" placeholder="e.g. Amazon, iFixit"></label><label class="fl">Paid with<select class="in" id="exPay"><option>Card</option><option>Cash</option><option>PayPal</option><option>Cash App</option><option>Venmo</option><option>Other</option></select></label></div>'
@@ -720,6 +722,25 @@ function expHtml(d){
     : '<div class="empty">No expenses for ' + d.year + ' yet.</div>';
   return h;
 }
+
+function reviewHtml(d){
+  const list = d.review || []; if (!list.length) return '';
+  return '<div class="box" style="border-color:#c62127"><h3>To review (' + list.length + ')</h3><p class="fine" style="font-size:13px;color:var(--mute);margin:0 0 8px">Purchases found in your eBay, Amazon and PayPal emails. Pick a category to save it, or skip it if it was personal.</p>'
+    + list.map(p => '<div class="rvw" data-rv="' + esc(p.id) + '"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(p.store) + ' · ' + esc(p.desc) + '</b><b>' + m2(p.amount) + '</b></div>'
+      + '<div class="fine" style="font-size:12px;color:var(--mute)">' + esc(fmtDay(p.date)) + (p.order ? ' · order ' + esc(p.order) : '') + '</div>'
+      + '<input class="in" data-rvwhat placeholder="What was it? (optional, e.g. PS5 fans x2)" style="margin-top:6px">'
+      + '<div style="display:flex;gap:6px;margin-top:6px"><select class="in" data-rvcat style="flex:1">' + d.cats.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></div>'
+      + '<div class="acts" style="margin-top:6px"><button type="button" class="nb" data-rvok style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Save</button><button type="button" class="nb" data-rvskip>Personal, skip</button></div></div>').join('')
+    + '</div>';
+}
+$('view').addEventListener('click', e => {
+  const ok = e.target.closest('[data-rvok]'), sk = e.target.closest('[data-rvskip]'); if (!ok && !sk) return;
+  const box = e.target.closest('[data-rv]'), id = box.dataset.rv;
+  box.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const dec = sk ? { skip: true } : { category: box.querySelector('[data-rvcat]').value, what: box.querySelector('[data-rvwhat]').value.trim() };
+  gs.run.withSuccessHandler(() => { toast(sk ? 'Skipped' : 'Expense saved'); loadExp(); })
+    .withFailureHandler(er => { box.querySelectorAll('button').forEach(b => { b.disabled = false; }); toast('Not saved: ' + (er && er.message || 'error')); }).reviewPurchase(id, dec);
+});
 $('view').addEventListener('change', e => {
   if (e.target.id === 'exYear') { expYear = Number(e.target.value); $('view').innerHTML = '<div class="empty">Loading\u2026</div>'; loadExp(); }
   if (e.target.id === 'exPic' && e.target.files[0]) { shrink(e.target.files[0]).then(u => { expPic = u; $('exPrev').innerHTML = '<img src="' + u + '" alt="Receipt" style="max-width:120px;border-radius:8px"> <small style="color:var(--mute)">Receipt attached</small>'; }).catch(() => toast('Could not read that photo')); }
