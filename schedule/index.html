@@ -286,7 +286,7 @@ const isPaid = r => num(r['Paid $']) > 0 && num(r['Paid $']) >= num(r['Quoted to
 const TAX_RATE = 0.08, CASH_PCT = 3, RECEIPT_URL = 'https://techdoc409.github.io/techdoc/receipt.html?t=';
 const outOfState = r => { if (r['How arriving'] !== 'Ship in') return false; const m = /,\s*([A-Za-z .]+?)\s+\d{5}(-\d{4})?\s*$/.exec(r['Return address'] || ''); if (!m) return false; const st = m[1].trim().toLowerCase(); return st !== 'nd' && st !== 'north dakota'; };
 const calc = (r, labor, parts, ship) => { ship = ship || 0; const tax = outOfState(r) ? 0 : Math.round((parts + (parts > 0 ? ship : 0)) * TAX_RATE * 100) / 100; return { tax, total: Math.round((labor + parts + ship + tax) * 100) / 100 }; };
-const receiptMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', thanks for choosing Tech Doc LLC! Here is your receipt for ' + r.Ticket + ': ' + RECEIPT_URL + encodeURIComponent(r.Ticket) + ' Know someone with a broken console? When they check in at techdoc409.github.io/techdoc and type your name in the Referred by box, you both get $10 off.';
+const receiptMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', thanks for choosing Tech Doc LLC! Here is your receipt for ' + r.Ticket + ': ' + RECEIPT_URL + encodeURIComponent(r.Ticket) + ' How did we do? An honest Google review means a lot: https://g.page/r/CZXt_lDRSQ3HEBM/review Know someone with a broken console? When they check in at techdoc409.github.io/techdoc and pick a friend as how they heard about us, you both get $10 off.';
 const payMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Your ' + r.System + ' (' + r.Ticket + ') is ready. Total: $' + num(r['Quoted to customer $']).toFixed(2) + ' ($' + (num(r['Quoted to customer $']) * 0.97).toFixed(2) + ' if you pay cash at pickup). Or pay online and see your repair details here: ' + PAY_URL + encodeURIComponent(r.Ticket);
 let rows = [], statuses = [], today = '', view = 'day', day = '', q = '', cur = null, canEdit = true;
 
@@ -517,7 +517,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-09-rs4';
+const BUILD = '2026-12-10-g1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
