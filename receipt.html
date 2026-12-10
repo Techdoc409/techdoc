@@ -125,6 +125,7 @@ function show(x){
   h += '</table>';
   if (x.warrantyUntil) h += `<div class="box warr"><b>Repair warranty</b>${esc(x.warrantyDays)}-day warranty on this repair, good through <strong>${esc(fmtDay(x.warrantyUntil))}</strong>. Covers the work we did. Void if the console is opened, tampered with or repaired by anyone else. Doesn't cover new problems, drops or liquid damage.</div>`;
   h += `<p class="fine">${esc(x.shop.name)} · ${esc(x.shop.address)} · ${esc(x.shop.phone)} · ${esc(x.shop.email)}<br>Thank you for your business!</p>`;
+  h += '<div class="box noprint" style="text-align:center"><b>How did we do?</b><p style="margin:6px 0 10px">An honest Google review helps other gamers find us.</p><a class="btn sec2" style="display:block;text-decoration:none" href="https://g.page/r/CZXt_lDRSQ3HEBM/review" target="_blank" rel="noopener">\u2b50 Leave a Google review</a></div>';
   h += '<div class="noprint">' + (x.due > 0 ? `<a class="btn go" href="pay.html?t=${encodeURIComponent(x.ticket)}">Pay ${money(x.due)}</a>` : '') + '<button type="button" class="btn sec2" id="print">Print or save as PDF</button><a class="link" href="track.html?t=' + encodeURIComponent(x.ticket) + '">Back to repair status</a></div>';
   $('res').innerHTML = h; $('res').hidden = false; $('find').hidden = true;
 }
