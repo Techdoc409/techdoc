@@ -140,6 +140,8 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
 .stbl th{color:var(--mute);font-weight:600;font-size:12px}
 .stbl tr.tot td{font-weight:700;border-bottom:0}
 .money .stat b{font-size:21px}
+.sedit{cursor:pointer}.sedit:active td{background:rgba(255,255,255,.06)}
+#seOpts .nb.on{background:#e2343b;border-color:#e2343b;color:#fff}
 .schk{color:#e2343b;font-size:12px;display:block;white-space:normal}
 .slink{display:block;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);color:inherit;font-weight:700;text-decoration:none;margin:4px 0 14px}
 @media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -244,6 +246,7 @@ select.in{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xml
 .cdel:disabled{opacity:.6}
 </style>
 <div class="cfm" id="cashAsk" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="caT" aria-describedby="caP"><h3 id="caT">How did they pay?</h3><p id="caP"></p><div id="caOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><div class="cacts"><button type="button" class="nb" id="caNo" style="width:100%">Not paid yet</button></div></div></div>
+<div class="cfm" id="saleEd" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="seT"><h3 id="seT">Edit sale</h3><p id="seP"></p><div id="seOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><label class="fl" for="seAmt">Amount paid $</label><input class="in" id="seAmt" inputmode="decimal" autocomplete="off"><div class="cacts" style="margin-top:14px"><button type="button" class="nb" id="seNo">Cancel</button><button type="button" class="cdel" id="seOk" style="background:#1f9d55">Save</button></div></div></div>
 <div class="cfm" id="cfm" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP"><h3 id="cfmT">Delete ticket?</h3><p id="cfmP"></p><div class="cacts"><button type="button" class="nb" id="cfmNo">Cancel</button><button type="button" class="cdel" id="cfmYes">Delete</button></div></div></div>
 <style>
 .phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
@@ -282,7 +285,8 @@ const isShip = r => r['How arriving'] === 'Ship in' || r.Time === 'Mail-in';
 const trackMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Check on your ' + r.System + ' repair (' + r.Ticket + ') anytime: ' + TRACK_URL + encodeURIComponent(r.Ticket);
 const shipMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', your ' + r.System + ' (' + r.Ticket + ') is on its way back' + (r['Return carrier'] ? ' via ' + r['Return carrier'] : '') + '. Tracking: ' + (r['Return tracking'] || '') + '. Details: ' + TRACK_URL + encodeURIComponent(r.Ticket);
 const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.]/g, '')); return isNaN(n) ? 0 : n; };
-const isPaid = r => num(r['Paid $']) > 0 && num(r['Paid $']) >= num(r['Quoted to customer $']) - num(r['Cash discount $']) - 0.005;
+const isWaived = r => /^waived/i.test(r['Paid via'] || '');
+const isPaid = r => isWaived(r) || num(r['Paid $']) > 0 && num(r['Paid $']) >= num(r['Quoted to customer $']) - num(r['Cash discount $']) - 0.005;
 const TAX_RATE = 0.08, CASH_PCT = 3, RECEIPT_URL = 'https://techdoc409.github.io/techdoc/receipt.html?t=';
 const outOfState = r => { if (r['How arriving'] !== 'Ship in') return false; const m = /,\s*([A-Za-z .]+?)\s+\d{5}(-\d{4})?\s*$/.exec(r['Return address'] || ''); if (!m) return false; const st = m[1].trim().toLowerCase(); return st !== 'nd' && st !== 'north dakota'; };
 const calc = (r, labor, parts, ship) => { ship = ship || 0; const tax = outOfState(r) ? 0 : Math.round((parts + (parts > 0 ? ship : 0)) * TAX_RATE * 100) / 100; return { tax, total: Math.round((labor + parts + ship + tax) * 100) / 100 }; };
@@ -432,8 +436,8 @@ function salesHtml(d){
   const ms = d.months.filter(x => x.total || x.fees);
   h += '<div class="sbox"><h3>By month</h3>' + (ms.length ? '<table class="stbl"><tr><th></th><th>Total</th><th>Cash</th><th>Digital</th><th>Tax</th></tr>'
     + ms.map(x => `<tr><td>${esc(x.name.slice(0, 3))}</td><td>${m(x.total)}</td><td>${m(x.cash)}</td><td>${m(x.digital)}</td><td>${m(x.tax)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">No sales yet this year.</p>') + '</div>';
-  h += '<div class="sbox"><h3>Recent sales</h3>' + (d.recent.length ? '<table class="stbl"><tr><th>Date</th><th>Customer</th><th>Paid via</th><th>Total</th></tr>'
-    + d.recent.map(r => `<tr><td>${esc(r.date.slice(5))}</td><td style="white-space:normal">${esc(r.name)} <small style="color:var(--mute)">${esc(r.ticket)}</small>${r.check ? `<span class="schk">${esc(r.check)}</span>` : ''}</td><td>${esc(r.via)}</td><td>${esc(r.total)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">Nothing yet.</p>') + '</div>';
+  h += '<div class="sbox"><h3>Recent sales</h3>' + (d.recent.length ? '<p class="sub" style="margin:-4px 0 8px">Tap a sale to change how it was paid or mark it free.</p>' : '') + (d.recent.length ? '<table class="stbl"><tr><th>Date</th><th>Customer</th><th>Paid via</th><th>Total</th></tr>'
+    + d.recent.map(r => `<tr class="sedit" data-se="${esc(r.ticket)}" data-sv="${esc(r.via)}" data-st="${esc(r.total)}" data-sn="${esc(r.name)}"><td>${esc(r.date.slice(5))}</td><td style="white-space:normal">${esc(r.name)} <small style="color:var(--mute)">${esc(r.ticket)}</small>${r.check ? `<span class="schk">${esc(r.check)}</span>` : ''}</td><td>${esc(r.via)}</td><td>${esc(r.total)}</td></tr>`).join('') + '</table>' : '<p class="msg" style="text-align:left;padding:0">Nothing yet.</p>') + '</div>';
   if (d.toCheck && d.toCheck.length) h += '<div class="sbox" style="border-color:#e2343b"><h3>Payments to check</h3><p class="msg" style="text-align:left;padding:0 0 6px">These came in but couldn\u2019t be matched to a ticket. Open the right ticket and mark it paid.</p><table class="stbl">'
     + d.toCheck.map(p => `<tr><td style="white-space:normal">${esc(p.from || 'Unknown')} <small style="color:var(--mute)">${esc(p.app)} · ${esc(p.when.slice(5, 10))}</small><span class="schk">${esc(p.note)}</span></td><td>${esc(p.amount)}<br><button type="button" class="nb" data-dp="${esc(p.row)}" style="min-height:34px;padding:0 10px;margin-top:6px;font-size:13px">Remove</button></td></tr>`).join('') + '</table></div>';
   h += `<a class="slink" href="${esc(d.url)}" target="_blank" rel="noopener">Open full tracker in Google Sheets</a>`;
@@ -517,7 +521,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-10-g1';
+const BUILD = '2026-12-10-h1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -613,7 +617,7 @@ ${field('Tracking #', 'Return tracking')}
 <p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Save the tracking #, set status to Shipped back, then text it to them.</p></div>` : ''}
 <div class="box"><h3>Payment</h3>${kv('Quoted', r['Quoted to customer $'] ? '$' + num(r['Quoted to customer $']).toFixed(2) + (num(r['Sales tax $']) ? ' (incl. $' + num(r['Sales tax $']).toFixed(2) + ' tax)' : '') : 'Not set yet (fill in Quoted to customer $ below)')}${num(r['Quoted to customer $']) ? kv('Cash price', '$' + (num(r['Quoted to customer $']) * (1 - CASH_PCT / 100)).toFixed(2) + ' (' + CASH_PCT + '% off)') : ''}${num(r['Cash discount $']) ? kv('Cash discount', '-$' + num(r['Cash discount $']).toFixed(2)) : ''}
 <div class="g2">${field('Paid $', 'Paid $')}${field('Paid on', 'Paid on', 'date')}</div>
-<label class="fl">Paid via</label>${radios('pv', ['Cash App','Venmo','PayPal','Cash','Card','Other'], r['Paid via'])}
+<label class="fl">Paid via</label>${radios('pv', ['Cash App','Venmo','PayPal','Cash','Card','Other','Waived (free)'], r['Paid via'])}
 <div class="acts"><button type="button" class="nb" id="full">Mark paid in full</button><a href="sms:${esc(tel)}?&body=${esc(encodeURIComponent(payMsg(r)))}" target="_top">Text pay link</a><button type="button" class="nb" id="cpl">Copy pay link</button></div></div>
 <div class="box"><h3>At check-in</h3><div class="chips">${COND.map(c => `<label><input type="checkbox" name="cond" value="${esc(c)}"${cond.includes(c) ? ' checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div>
 <label class="fl">Photos taken?</label>${radios('ph', ['Yes','No'], r['Photos taken'])}
@@ -947,8 +951,8 @@ function askCash(r){
   } else {
     $('caT').textContent = 'How did they pay?';
     $('caP').textContent = r.Name + ' (' + r.Ticket + ') is marked ' + r.Status.toLowerCase() + ' and $' + fullDue.toFixed(2) + ' is still due. Tap how they paid.';
-    const opts = [['Cash', cashDue], ['Cash App', fullDue], ['Venmo', fullDue], ['PayPal', fullDue], ['Card', fullDue], ['Other', fullDue]];
-    $('caOpts').innerHTML = opts.map(o => `<button type="button" class="nb" data-pay="${esc(o[0])}" data-amt="${o[1].toFixed(2)}" style="min-height:58px;line-height:1.25">${esc(o[0])}<br><small style="opacity:.75">$${o[1].toFixed(2)}${o[0] === 'Cash' ? ' (3% off)' : ''}</small></button>`).join('');
+    const opts = [['Cash', cashDue], ['Cash App', fullDue], ['Venmo', fullDue], ['PayPal', fullDue], ['Card', fullDue], ['Other', fullDue], ['Waived (free)', 0]];
+    $('caOpts').innerHTML = opts.map(o => `<button type="button" class="nb" data-pay="${esc(o[0])}" data-amt="${o[1].toFixed(2)}" style="min-height:58px;line-height:1.25">${esc(o[0])}<br><small style="opacity:.75">$${o[1].toFixed(2)}${o[0] === 'Cash' ? ' (3% off)' : ''}${o[1] ? '' : ' no charge'}</small></button>`).join('');
     $('caOpts').onclick = e => {
       const b = e.target.closest('[data-pay]'); if (!b) return;
       $('caOpts').querySelectorAll('button').forEach(x => { x.disabled = true; });
@@ -960,6 +964,31 @@ function askCash(r){
   }
   $('cashAsk').hidden = false; $('caNo').focus();
 }
+/* edit a recent sale: change Paid via, amount, or mark it free */
+let seT = '', seVia = '';
+$('view').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-se]'); if (!tr || !tr.dataset.se) return;
+  seT = tr.dataset.se; seVia = tr.dataset.sv === 'Not recorded' ? '' : tr.dataset.sv;
+  $('seP').textContent = tr.dataset.sn + ' (' + seT + ')';
+  $('seAmt').value = String(tr.dataset.st || '').replace(/[^0-9.]/g, '');
+  const opts = ['Cash', 'Cash App', 'Venmo', 'PayPal', 'Card', 'Other', 'Waived (free)'];
+  $('seOpts').innerHTML = opts.map(o => '<button type="button" class="nb' + (o === seVia ? ' on' : '') + '" data-pv="' + esc(o) + '" style="min-height:48px' + (o.indexOf('Waived') === 0 ? ';grid-column:1/-1' : '') + '">' + esc(o) + '</button>').join('');
+  $('saleEd').hidden = false;
+});
+$('seOpts').addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (!b) return; seVia = b.dataset.pv; $('seOpts').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (seVia.indexOf('Waived') === 0) $('seAmt').value = '0.00'; });
+$('seNo').addEventListener('click', () => { $('saleEd').hidden = true; });
+$('seOk').addEventListener('click', () => {
+  if (!seVia) { toast('Pick how they paid'); return; }
+  const waived = seVia.indexOf('Waived') === 0, amt = waived ? 0 : num($('seAmt').value);
+  if (!waived && !(amt > 0)) { toast('Enter the amount paid'); return; }
+  const r = rows.find(o => o.Ticket === seT) || {};
+  const ch = { 'Paid via': seVia, 'Paid $': amt.toFixed(2) };
+  if (!r['Paid on']) ch['Paid on'] = today;
+  const b = $('seOk'); b.disabled = true; b.textContent = 'Saving\u2026';
+  gs.run.withSuccessHandler(row => { b.disabled = false; b.textContent = 'Save'; $('saleEd').hidden = true; if (r.Ticket) Object.assign(r, row); toast(waived ? 'Marked free (waived)' : 'Sale updated'); loadSales(); })
+    .withFailureHandler(er => { b.disabled = false; b.textContent = 'Save'; toast('Not saved: ' + (er && er.message || 'error')); })
+    .updateBooking(seT, ch);
+});
 $('caNo').addEventListener('click', () => { $('cashAsk').hidden = true; toast('Left unpaid. Digital payments are logged automatically when the email arrives.'); setTimeout(nextAsk, 800); });
 $('view').addEventListener('click', e => {
   const b = e.target.closest('[data-dp]'); if (!b) return;
