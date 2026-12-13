@@ -570,7 +570,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-13-c1';
+const BUILD = '2026-12-13-d1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -899,6 +899,8 @@ function loadPhotos(t){
     if (!cur || cur.Ticket !== t || !g()) return;
     photos = list || [];
     g().innerHTML = photos.length ? photos.map((p, i) => `<button type="button" data-ph="${i}"><img src="${esc(p.data)}" alt="${esc(phLabel(p))} photo"><small>${esc(phLabel(p))}</small>${p.shown ? '<i>Customer sees</i>' : ''}</button>`).join('') : '<p class="msg" style="padding:4px 0;text-align:left">No photos yet.</p>';
+    const hid = photos.filter(p => p.who === 'Shop' && !p.shown).length;
+    if (canEdit && hid) g().insertAdjacentHTML('beforeend', '<button type="button" class="nb" data-showall="' + esc(t) + '" style="grid-column:1/-1;aspect-ratio:auto;min-height:44px">👁 Show ' + (hid === photos.length ? 'all ' : '') + hid + ' hidden photo' + (hid > 1 ? 's' : '') + ' to customer</button>');
   }).withFailureHandler(e => { if (g()) g().innerHTML = '<p class="msg" style="padding:4px 0;text-align:left">Couldn\'t load photos: ' + esc(e && e.message || 'error') + '</p>'; }).getPhotos(t);
 }
 function shrink(file){
@@ -918,6 +920,7 @@ $('pb').addEventListener('change', async e => {
   if (e.target.id !== 'phIn' || !cur) return;
   const files = [...e.target.files].slice(0, 10), t = cur.Ticket; e.target.value = '';
   if (!files.length) return;
+  let prev = null; try { prev = new Set(((await new Promise((ok, no) => gs.run.withSuccessHandler(ok).withFailureHandler(no).getPhotos(t))) || []).map(p => p.id)); } catch (er) {}
   const lab = $('addph'); if (lab) lab.firstChild.textContent = 'Uploading\u2026';
   let n = 0;
   for (const f of files) {
@@ -925,7 +928,7 @@ $('pb').addEventListener('change', async e => {
     catch (er) { toast('Photo not saved: ' + (er && er.message || 'error')); }
   }
   if ($('addph')) $('addph').firstChild.textContent = 'Add photos';
-  if (n) toast(n + ' photo' + (n > 1 ? 's' : '') + ' added');
+  if (n && prev) { try { const now = await new Promise((ok, no) => gs.run.withSuccessHandler(ok).withFailureHandler(no).getPhotos(t)); await Promise.all((now || []).filter(p => p.who === 'Shop' && !p.shown && !prev.has(p.id)).map(p => new Promise(ok => gs.run.withSuccessHandler(ok).withFailureHandler(ok).setPhotoShown(t, p.id, true)))); } catch (er) {} } if (n) toast(n + ' photo' + (n > 1 ? 's' : '') + ' added' + (prev ? ' — customer can see them' : ''));
   if (cur && cur.Ticket === t) loadPhotos(t);
 });
 $('pb').addEventListener('click', e => {
@@ -939,6 +942,14 @@ $('pb').addEventListener('click', e => {
   $('lb').hidden = false; $('lbClose').focus();
 });
 $('lbClose').addEventListener('click', () => { $('lb').hidden = true; });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-showall]'); if (!b) return;
+  const t = b.dataset.showall, list = photos.filter(p => p.who === 'Shop' && !p.shown);
+  b.disabled = true; b.textContent = 'Turning on…'; let n = 0;
+  await Promise.all(list.map(p => new Promise(ok => gs.run.withSuccessHandler(() => { n++; ok(); }).withFailureHandler(ok).setPhotoShown(t, p.id, true))));
+  toast(n === list.length ? 'Customer can now see ' + n + ' photo' + (n > 1 ? 's' : '') : n + ' of ' + list.length + ' turned on — try again for the rest');
+  if (cur && cur.Ticket === t) loadPhotos(t);
+});
 function togglePhoto(p){
   const t = cur && cur.Ticket; if (!t) return;
   const b = $('lbShow'); b.disabled = true;
