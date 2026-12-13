@@ -111,21 +111,28 @@ button,input,select,textarea{font:inherit;color:inherit}
 .icon{min-width:44px;height:44px;border-radius:12px;border:1px solid #333;background:#1a1a1a;color:#fff;cursor:pointer;padding:0 12px;font-weight:600;font-size:14px}
 .tabs{display:flex;max-width:760px;margin:0 auto;padding:0 8px;overflow-x:auto}
 .tabs button{flex:1 0 auto;background:none;border:0;color:#bbb;padding:10px 12px 12px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;min-height:44px}
+.moremenu{position:absolute;right:8px;top:100%;margin-top:4px;background:#1b1b1e;border:1px solid #333;border-radius:12px;z-index:20;padding:6px;min-width:190px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.moremenu button{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;padding:13px 14px;font-size:16px;font-weight:600;border-radius:8px;cursor:pointer}
+.moremenu button:hover,.moremenu button:focus-visible{background:#2a2a2e}
+.attn{border:1.5px solid #e2343b;border-radius:14px;padding:8px 8px 2px;margin:0 0 14px}
+.attn h3{margin:4px 6px 6px;font-size:16px;color:#e2343b}
+.walk{width:100%;min-height:50px;font-weight:800;font-size:16px;margin:0 0 12px}
+.tact{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;align-items:center}
+.tact .nb{flex:1 1 auto;min-height:46px;font-weight:700}
+.tasg{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.tasg .in{width:76px;min-height:46px;text-align:center;text-transform:uppercase}
 .tabs button[aria-selected=true]{color:#fff;border-color:#e2343b}
 </style>
 <header class="top">
 <div class="bar1"><img src="../icon-192.png?v=2" alt=""><h1>Tech Doc schedule</h1><button class="icon" id="refresh" aria-label="Refresh">↻</button></div>
 <nav class="tabs" role="tablist">
-<button role="tab" data-v="day" aria-selected="true">Day</button>
+<button role="tab" data-v="day" aria-selected="true">Today</button>
 <button role="tab" data-v="up">Upcoming</button>
-<button role="tab" data-v="week">Week</button>
 <button role="tab" data-v="shop">In shop</button>
-<button role="tab" data-v="done">Completed</button>
-<button role="tab" data-v="sales">Sales</button>
-<button role="tab" data-v="buy">Buy offers</button>
-<button role="tab" data-v="exp">Expenses</button>
-<button role="tab" data-v="search">Search</button>
+<button role="tab" data-v="done">Done</button>
+<button role="tab" data-v="more" aria-haspopup="true">More ▾</button>
 </nav>
+<div class="moremenu" id="moreMenu" hidden><button type="button" data-mv="week">Week</button><button type="button" data-mv="search">Search</button><button type="button" data-mv="sales">Sales</button><button type="button" data-mv="exp">Expenses</button><button type="button" data-mv="buy">Buy offers</button></div>
 </header>
 
 <style>
@@ -248,6 +255,15 @@ select.in{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xml
 <div class="cfm" id="cashAsk" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="caT" aria-describedby="caP"><h3 id="caT">How did they pay?</h3><p id="caP"></p><div id="caOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><div class="cacts"><button type="button" class="nb" id="caNo" style="width:100%">Not paid yet</button></div></div></div>
 <div class="cfm" id="saleEd" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="seT"><h3 id="seT">Edit sale</h3><p id="seP"></p><div id="seOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><label class="fl" for="seAmt">Amount paid $</label><input class="in" id="seAmt" inputmode="decimal" autocomplete="off"><div class="cacts" style="margin-top:14px"><button type="button" class="nb" id="seNo">Cancel</button><button type="button" class="cdel" id="seOk" style="background:#1f9d55">Save</button></div></div></div>
 <div class="cfm" id="ciBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="ciT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="ciT">Check in</h3><div id="ciBody"></div><div class="cacts" style="margin-top:14px;position:sticky;bottom:-20px;background:var(--card);padding:10px 0"><button type="button" class="nb" id="ciNo">Cancel</button><button type="button" class="cdel" id="ciOk" style="background:#1f9d55">Check in ✓</button></div></div></div>
+<div class="cfm" id="wiBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="wiT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="wiT">New walk-in</h3>
+<label class="fl">Customer name<input class="in" id="wiName" autocomplete="off"></label>
+<label class="fl">Phone<input class="in" id="wiPhone" type="tel" inputmode="tel" autocomplete="off"></label>
+<label class="fl">Email <small style="font-weight:400">(optional, for updates and the receipt)</small><input class="in" id="wiEmail" type="email" autocapitalize="off" autocomplete="off"></label>
+<label class="fl">Console<input class="in" id="wiSys" list="wiSysL" placeholder="PS5, Xbox Series X, Switch…" autocomplete="off"></label>
+<datalist id="wiSysL"><option>PS5</option><option>PS5 Slim</option><option>PS5 Pro</option><option>PS4</option><option>PS4 Pro</option><option>Xbox Series X</option><option>Xbox Series S</option><option>Xbox One</option><option>Nintendo Switch</option><option>Switch OLED</option><option>Switch Lite</option><option>Switch 2</option><option>Steam Deck</option><option>Controller</option><option>Phone / tablet</option><option>PC / laptop</option><option>Other</option></datalist>
+<label class="fl">What's wrong<textarea class="in" id="wiIssue" placeholder="e.g. No video, HDMI port damaged"></textarea></label>
+<label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;font-size:15px;line-height:1.35"><input type="checkbox" id="wiAgree" style="width:22px;height:22px;flex:none;margin-top:1px"> Customer agreed to the repair terms (estimate first, diagnostic fee if they decline, 60-day warranty)</label>
+<div class="cacts" style="margin-top:16px"><button type="button" class="nb" id="wiNo">Cancel</button><button type="button" class="cdel" id="wiOk" style="background:#1f9d55">Next: check in</button></div></div></div>
 <div class="cfm" id="cfm" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP"><h3 id="cfmT">Delete ticket?</h3><p id="cfmP"></p><div class="cacts"><button type="button" class="nb" id="cfmNo">Cancel</button><button type="button" class="cdel" id="cfmYes">Delete</button></div></div></div>
 <style>
 .phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
@@ -326,8 +342,29 @@ function load(){
 
 function card(r){
   const closed = CLOSED.includes(r.Status);
-  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}</div></button>${canEdit && nextStatus(r) ? `<button type="button" class="nx" data-nx="${esc(r.Ticket)}">${esc(nxLabel(nextStatus(r)))} →</button>` : ''}</div>`;
+  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}${r['Assigned to'] ? ' <span class="pill">\ud83d\udd27 ' + esc(r['Assigned to']) + '</span>' : ''}</div></button>${canEdit && nextStatus(r) ? `<button type="button" class="nx" data-nx="${esc(r.Ticket)}">${esc(nxLabel(nextStatus(r)))} →</button>` : ''}</div>`;
 }
+/* needs attention, walk-ins, my repairs */
+let mineOnly = false;
+const myTech = () => { try { return (localStorage.getItem('td_tech') || '').toUpperCase(); } catch (e) { return ''; } };
+const isMine = r => { const me = myTech(); return !!me && String(r['Assigned to'] || r['Tech initials'] || '').toUpperCase() === me; };
+function attention(){
+  const ready = rows.filter(r => ['Ready for pickup', 'Repair complete (pre-shipment)'].includes(r.Status) && !isPaid(r) && num(r['Quoted to customer $']) > 0);
+  const est = rows.filter(r => r.Status === 'Waiting on approval' && String(r['Estimate sent on'] || '9999') <= addDays(today, -2));
+  const parts = rows.filter(r => r.Status === 'Waiting on parts');
+  const slow = rows.filter(r => ['Checked in', 'Diagnosing', 'Approved', 'In repair', 'Testing'].includes(r.Status) && r['Date in'] && r['Date in'] <= addDays(today, -7));
+  const groups = [['Ready but not paid', ready], ['Estimate waiting 2+ days', est], ['Waiting on parts', parts], ['In the shop 7+ days', slow]].filter(g => g[1].length);
+  if (!groups.length) return '<div class="attn" style="border-color:var(--line)"><h3 style="color:var(--mute)">Nothing needs attention ✓</h3></div>';
+  return '<div class="attn"><h3>Needs attention</h3>' + groups.map(g => '<div class="day-h"><span>' + esc(g[0]) + '</span><span>' + g[1].length + '</span></div>' + g[1].map(card).join('')).join('') + '</div>';
+}
+function shopBar(){
+  const me = myTech();
+  return '<div class="nav" style="gap:8px"><button class="nb" data-mine="0"' + (!mineOnly ? ' style="background:#c62127;color:#fff;border-color:#c62127"' : '') + '>All repairs</button><button class="nb" data-mine="1"' + (mineOnly ? ' style="background:#c62127;color:#fff;border-color:#c62127"' : '') + '>My repairs' + (me ? ' (' + esc(me) + ')' : '') + '</button></div>';
+}
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-mine]');
+  if (m) { if (m.dataset.mine === '1' && !myTech()) { toast('Check in a console once so the app learns your initials'); return; } mineOnly = m.dataset.mine === '1'; render(); }
+});
 /* one-tap next status */
 function nextStatus(r){
   const ship = isShip(r), s = r.Status;
@@ -363,6 +400,7 @@ function render(){
   if (view === 'day') {
     const list = rows.filter(r => r['Drop-off date'] === day).sort(byWhen);
     h = `<div class="nav"><button class="nb" data-go="-1" aria-label="Previous day">‹</button><h2>${esc(day === today ? 'Today · ' + fmtDay(day) : fmtDay(day, { weekday:'long', month:'short', day:'numeric' }))}</h2><button class="nb" data-go="1" aria-label="Next day">›</button>${day !== today ? '<button class="nb" data-go="0">Today</button>' : ''}</div>`;
+    if (canEdit) h = '<button type="button" class="nb walk" data-walkin="1">+ Walk-in customer</button>' + h + (day === today ? attention() : '');
     h += list.length ? list.map(card).join('') : '<div class="empty">No drop-offs booked for this day.</div>';
   } else if (view === 'up') {
     const lim = upRange === 'week' ? addDays(today, 7) : '9999-12-31';
@@ -385,10 +423,11 @@ function render(){
     }
   } else if (view === 'shop') {
     SHOP.forEach(s => {
-      const list = rows.filter(r => r.Status === s).sort(byWhen);
+      const list = rows.filter(r => r.Status === s && (!mineOnly || isMine(r))).sort(byWhen);
       if (list.length) h += `<div class="day-h"><span>${esc(s)}</span><span>${list.length}</span></div>` + list.map(card).join('');
     });
-    if (!h) h = '<div class="empty">No consoles in the shop right now.</div>';
+    if (!h) h = '<div class="empty">' + (mineOnly ? 'Nothing assigned to you right now.' : 'No consoles in the shop right now.') + '</div>';
+    h = (canEdit ? '<button type="button" class="nb walk" data-walkin="1">+ Walk-in customer</button>' : '') + shopBar() + h;
   } else if (view === 'exp') {
     h = '<div class="empty">Loading expenses\u2026</div>';
     setTimeout(loadExp, 0);
@@ -508,12 +547,20 @@ $('stats').addEventListener('click', e => {
   const b = e.target.closest('[data-sv]'); if (!b) return;
   const t = document.querySelector('.tabs [data-v="' + b.dataset.sv + '"]'); if (t) t.click();
 });
+const MORE = { week: 'Week', search: 'Search', sales: 'Sales', exp: 'Expenses', buy: 'Buy offers' };
+function setView(v){
+  view = v; $('moreMenu').hidden = true;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.v === v || (x.dataset.v === 'more' && !!MORE[v]))));
+  const mb = document.querySelector('.tabs [data-v="more"]'); if (mb) mb.textContent = (MORE[v] || 'More') + ' ▾';
+  render();
+}
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  view = b.dataset.v;
-  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  render();
+  if (b.dataset.v === 'more') { $('moreMenu').hidden = !$('moreMenu').hidden; return; }
+  setView(b.dataset.v);
 });
+$('moreMenu').addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b) setView(b.dataset.mv); });
+document.addEventListener('click', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreMenu') && !e.target.closest('.tabs')) $('moreMenu').hidden = true; });
 $('view').addEventListener('click', e => {
   const u = e.target.closest('[data-up]'); if (u) { upRange = u.dataset.up; return render(); }
   const g = e.target.closest('[data-go]');
@@ -523,7 +570,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-13-b1';
+const BUILD = '2026-12-13-c1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -584,6 +631,16 @@ function tidyTicket(r, tel){
   const bar = document.createElement('div'); bar.className = 'acts qbar';
   bar.innerHTML = '<a href="tel:' + esc(tel) + '" target="_top">Call</a><a href="sms:' + esc(tel) + '" target="_top">Text</a>' + (r.Email ? '<a href="mailto:' + esc(r.Email) + '" target="_top">Email</a>' : '') + '<span class="qinfo">' + esc(r.System) + ' · ' + esc(r['Reported issues'] || '') + '</span>';
   pb.prepend(bar);
+  if (canEdit) {
+    const techs = [...new Set(rows.map(x => String(x['Assigned to'] || x['Tech initials'] || '').toUpperCase()).concat([myTech()]).filter(Boolean))];
+    const ab = document.createElement('div'); ab.className = 'tact';
+    ab.innerHTML = (r.Status === 'Booked' ? '<button type="button" class="nb" data-ci="' + esc(r.Ticket) + '">✓ Check in</button>' : '')
+      + (!isPaid(r) && num(r['Quoted to customer $']) > 0 ? '<button type="button" class="nb" data-mp="' + esc(r.Ticket) + '">$ Mark paid</button>' : '')
+      + '<button type="button" class="nb" data-tag="' + esc(r.Ticket) + '">🏷 Print tag</button>'
+      + '<label class="tasg">Tech<input class="in" data-asg="' + esc(r.Ticket) + '" list="techL" value="' + esc(r['Assigned to'] || '') + '" placeholder="—" maxlength="4" autocapitalize="characters" autocomplete="off"></label>'
+      + '<datalist id="techL">' + techs.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>';
+    bar.after(ab);
+  }
   order.forEach(name => {
     const b = by[name]; if (!b) return;
     const d = document.createElement('details'); d.className = 'box'; d.open = openSet.has(name);
@@ -970,12 +1027,7 @@ function askCash(r){
 let seT = '', seVia = '';
 $('view').addEventListener('click', e => {
   const tr = e.target.closest('tr[data-se]'); if (!tr || !tr.dataset.se) return;
-  seT = tr.dataset.se; seVia = tr.dataset.sv === 'Not recorded' ? '' : tr.dataset.sv;
-  $('seP').textContent = tr.dataset.sn + ' (' + seT + ')';
-  $('seAmt').value = String(tr.dataset.st || '').replace(/[^0-9.]/g, '');
-  const opts = ['Cash', 'Cash App', 'Venmo', 'PayPal', 'Card', 'Other', 'Waived (free)', 'Warranty (free)'];
-  $('seOpts').innerHTML = opts.map(o => '<button type="button" class="nb' + (o === seVia ? ' on' : '') + '" data-pv="' + esc(o) + '" style="min-height:48px">' + esc(o) + '</button>').join('');
-  $('saleEd').hidden = false;
+  openSaleEd(tr.dataset.se, tr.dataset.sv, tr.dataset.st, tr.dataset.sn);
 });
 $('seOpts').addEventListener('click', e => { const b = e.target.closest('[data-pv]'); if (!b) return; seVia = b.dataset.pv; $('seOpts').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (/\(free\)$/.test(seVia)) $('seAmt').value = '0.00'; });
 $('seNo').addEventListener('click', () => { $('saleEd').hidden = true; });
@@ -987,7 +1039,7 @@ $('seOk').addEventListener('click', () => {
   const ch = { 'Paid via': seVia, 'Paid $': amt.toFixed(2) };
   if (!r['Paid on']) ch['Paid on'] = today;
   const b = $('seOk'); b.disabled = true; b.textContent = 'Saving\u2026';
-  gs.run.withSuccessHandler(row => { b.disabled = false; b.textContent = 'Save'; $('saleEd').hidden = true; if (r.Ticket) Object.assign(r, row); toast(waived ? 'Marked free (' + seVia.split(' ')[0].toLowerCase() + ')' : 'Sale updated'); loadSales(); })
+  gs.run.withSuccessHandler(row => { b.disabled = false; b.textContent = 'Save'; $('saleEd').hidden = true; if (r.Ticket) Object.assign(r, row); toast(waived ? 'Marked free (' + seVia.split(' ')[0].toLowerCase() + ')' : 'Sale updated'); if (view === 'sales') loadSales(); else render(); })
     .withFailureHandler(er => { b.disabled = false; b.textContent = 'Save'; toast('Not saved: ' + (er && er.message || 'error')); })
     .updateBooking(seT, ch);
 });
@@ -1051,6 +1103,53 @@ $('ciOk').addEventListener('click', () => {
     .updateBooking(ciT, ch);
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (!b) return; const t = b.dataset.ci; if (cur) close(); openCheckin(t); });
+/* walk-in: make the ticket in the shop, then go straight to check-in */
+function openWalkin(){
+  ['wiName', 'wiPhone', 'wiEmail', 'wiSys', 'wiIssue'].forEach(i => { $(i).value = ''; });
+  $('wiAgree').checked = false; $('wiBox').hidden = false; setTimeout(() => $('wiName').focus(), 60);
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-walkin]')) openWalkin(); });
+$('wiNo').addEventListener('click', () => { $('wiBox').hidden = true; });
+$('wiOk').addEventListener('click', () => {
+  const f = { name: $('wiName').value.trim(), phone: $('wiPhone').value.trim(), email: $('wiEmail').value.trim(), system: $('wiSys').value.trim(), issues: $('wiIssue').value.trim() };
+  if (!f.name || !f.phone || !f.system || !f.issues) { toast('Fill in name, phone, console and what’s wrong'); return; }
+  if (!$('wiAgree').checked) { toast('Have the customer agree to the repair terms first'); return; }
+  f.signName = f.name;
+  const b = $('wiOk'); b.disabled = true; b.textContent = 'Creating…';
+  const done = () => { b.disabled = false; b.textContent = 'Next: check in'; };
+  gs.run.withSuccessHandler(row => {
+    done(); $('wiBox').hidden = true;
+    if (row && row.Ticket) { if (!rows.find(x => x.Ticket === row.Ticket)) rows.push(row); render(); toast(row.Ticket + ' created'); openCheckin(row.Ticket); }
+  }).withFailureHandler(er => { done(); toast('Not created: ' + (er && er.message || 'error')); }).walkIn(f);
+});
+/* ticket actions: mark paid, print tag, assign tech */
+function openSaleEd(t, via, total, name){
+  seT = t; seVia = !via || via === 'Not recorded' ? '' : via;
+  $('seP').textContent = name + ' (' + t + ')';
+  $('seAmt').value = String(total || '').replace(/[^0-9.]/g, '');
+  const opts = ['Cash', 'Cash App', 'Venmo', 'PayPal', 'Card', 'Other', 'Waived (free)', 'Warranty (free)'];
+  $('seOpts').innerHTML = opts.map(o => '<button type="button" class="nb' + (o === seVia ? ' on' : '') + '" data-pv="' + esc(o) + '" style="min-height:48px">' + esc(o) + '</button>').join('');
+  $('saleEd').hidden = false;
+}
+function printTag(r){
+  const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print tags'); return; }
+  const track = 'https://techdoc409.github.io/techdoc/track.html?t=' + encodeURIComponent(r.Ticket);
+  const last4 = String(r.Phone || '').replace(/\D/g, '').slice(-4);
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' + esc(r.Ticket) + ' tag</title><style>@page{size:2.25in 1.25in;margin:0}body{margin:0;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#000;background:#fff}.tag{width:2.25in;height:1.25in;box-sizing:border-box;padding:.07in;display:flex;gap:.08in;align-items:center;border:1px dashed #bbb}#qr{width:.95in;height:.95in;flex:none}#qr img,#qr canvas{width:.95in!important;height:.95in!important}b{font-size:19px;display:block;letter-spacing:.5px}small{font-size:10px;display:block;line-height:1.3}@media print{.tag{border:0}.hint{display:none}}.hint{font:14px sans-serif;margin:12px}</style></head><body><div class="tag"><div id="qr"></div><div><b>' + esc(r.Ticket) + '</b><small>' + esc(r.Name) + (last4 ? ' · …' + last4 : '') + '</small><small>' + esc(r.System) + (r['Model / color'] ? ' · ' + esc(r['Model / color']) : '') + '</small><small>In ' + esc(r['Date in'] || today) + (r['Assigned to'] ? ' · Tech ' + esc(r['Assigned to']) : '') + '</small></div></div><p class="hint">Printing… Use a 2.25×1.25 in label, or print on paper and tape it on.</p><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script><script>try{new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(track) + ',width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}catch(e){}setTimeout(function(){window.print();},700);<\/script></body></html>');
+  w.document.close();
+}
+document.addEventListener('click', e => {
+  const mp = e.target.closest('[data-mp]'), tg = e.target.closest('[data-tag]');
+  if (mp) { const r = rows.find(x => x.Ticket === mp.dataset.mp); if (!r) return; const due = Math.max(0, num(r['Quoted to customer $']) - num(r['Paid $'])); if (cur) close(); openSaleEd(r.Ticket, r['Paid via'], due.toFixed(2), r.Name); }
+  if (tg) { const r = rows.find(x => x.Ticket === tg.dataset.tag); if (r) printTag(r); }
+});
+document.addEventListener('change', e => {
+  const a = e.target.closest('[data-asg]'); if (!a) return;
+  const t = a.dataset.asg, v = a.value.trim().toUpperCase(); a.value = v;
+  const r = rows.find(x => x.Ticket === t); if (!r || (r['Assigned to'] || '') === v) return;
+  gs.run.withSuccessHandler(row => { Object.assign(r, row || { 'Assigned to': v }); toast(v ? t + ' assigned to ' + v : t + ' unassigned'); })
+    .withFailureHandler(er => toast('Not saved: ' + (er && er.message || 'error'))).updateBooking(t, { 'Assigned to': v });
+});
 $('caNo').addEventListener('click', () => { $('cashAsk').hidden = true; toast('Left unpaid. Digital payments are logged automatically when the email arrives.'); setTimeout(nextAsk, 800); });
 $('view').addEventListener('click', e => {
   const b = e.target.closest('[data-dp]'); if (!b) return;
