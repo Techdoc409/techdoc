@@ -247,6 +247,7 @@ select.in{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xml
 </style>
 <div class="cfm" id="cashAsk" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="caT" aria-describedby="caP"><h3 id="caT">How did they pay?</h3><p id="caP"></p><div id="caOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><div class="cacts"><button type="button" class="nb" id="caNo" style="width:100%">Not paid yet</button></div></div></div>
 <div class="cfm" id="saleEd" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="seT"><h3 id="seT">Edit sale</h3><p id="seP"></p><div id="seOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><label class="fl" for="seAmt">Amount paid $</label><input class="in" id="seAmt" inputmode="decimal" autocomplete="off"><div class="cacts" style="margin-top:14px"><button type="button" class="nb" id="seNo">Cancel</button><button type="button" class="cdel" id="seOk" style="background:#1f9d55">Save</button></div></div></div>
+<div class="cfm" id="ciBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="ciT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="ciT">Check in</h3><div id="ciBody"></div><div class="cacts" style="margin-top:14px;position:sticky;bottom:-20px;background:var(--card);padding:10px 0"><button type="button" class="nb" id="ciNo">Cancel</button><button type="button" class="cdel" id="ciOk" style="background:#1f9d55">Check in ✓</button></div></div></div>
 <div class="cfm" id="cfm" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP"><h3 id="cfmT">Delete ticket?</h3><p id="cfmP"></p><div class="cacts"><button type="button" class="nb" id="cfmNo">Cancel</button><button type="button" class="cdel" id="cfmYes">Delete</button></div></div></div>
 <style>
 .phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
@@ -337,6 +338,7 @@ function nextStatus(r){
 const nxLabel = s => ({ 'Waiting on approval': 'Send estimate', 'Repair complete (pre-shipment)': 'Repair done', 'Ready for pickup': 'Ready', 'Shipped back': 'Shipped' }[s] || s);
 function advance(t, btn){
   const r = rows.find(x => x.Ticket === t), to = r && nextStatus(r); if (!to) return;
+  if (to === 'Checked in') { openCheckin(t); return; }
   if (to === 'Waiting on approval') { open(t); toast('Enter labor and parts, then tap Send estimate'); return; }
   if (to === 'Shipped back' && !r['Return tracking']) { open(t); toast('Add the tracking #, then set Shipped back'); return; }
   btn.disabled = true; btn.textContent = 'Saving…';
@@ -521,7 +523,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-13-a1';
+const BUILD = '2026-12-13-b1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -619,7 +621,7 @@ ${field('Tracking #', 'Return tracking')}
 <div class="g2">${field('Paid $', 'Paid $')}${field('Paid on', 'Paid on', 'date')}</div>
 <label class="fl">Paid via</label>${radios('pv', ['Cash App','Venmo','PayPal','Cash','Card','Other','Waived (free)','Warranty (free)'], r['Paid via'])}
 <div class="acts"><button type="button" class="nb" id="full">Mark paid in full</button><a href="sms:${esc(tel)}?&body=${esc(encodeURIComponent(payMsg(r)))}" target="_top">Text pay link</a><button type="button" class="nb" id="cpl">Copy pay link</button></div></div>
-<div class="box"><h3>At check-in</h3><div class="chips">${COND.map(c => `<label><input type="checkbox" name="cond" value="${esc(c)}"${cond.includes(c) ? ' checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div>
+<div class="box"><h3>At check-in</h3>${canEdit ? `<button type="button" class="nb" data-ci="${esc(r.Ticket)}" style="width:100%;margin-bottom:10px;font-weight:700">${r.Status === 'Booked' ? 'Quick check-in' : 'Edit check-in details'}</button>` : ''}<div class="chips">${COND.map(c => `<label><input type="checkbox" name="cond" value="${esc(c)}"${cond.includes(c) ? ' checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div>
 <label class="fl">Photos taken?</label>${radios('ph', ['Yes','No'], r['Photos taken'])}
 <div class="g2">${field('Date in', 'Date in', 'date')}${field('Est. ready', 'Est. ready', 'date')}${field('Tech initials', 'Tech initials')}${field('Received by', 'Received by')}${field('Est. diagnosis fee $', 'Est. diagnosis fee $')}${field('Quoted to customer $', 'Quoted to customer $')}</div>
 <label class="fl">Customer copy given?</label>${radios('cc', ['Yes','No'], r['Customer copy given'])}
@@ -989,6 +991,66 @@ $('seOk').addEventListener('click', () => {
     .withFailureHandler(er => { b.disabled = false; b.textContent = 'Save'; toast('Not saved: ' + (er && er.message || 'error')); })
     .updateBooking(seT, ch);
 });
+/* quick check-in: everything the tech records at drop-off on one screen */
+const LEFT = ['Controller', 'HDMI cable', 'Power cord', 'Power brick', 'Stand', 'Dock', 'Case', 'Game inside', 'Charger'];
+let ciT = '', ciPh = 0, ciWarned = false, ciLabel = 'Check in \u2713';
+function openCheckin(t){
+  const r = rows.find(x => x.Ticket === t); if (!r) return;
+  ciT = t; ciPh = 0; ciWarned = false; ciLabel = r.Status === 'Booked' ? 'Check in \u2713' : 'Save'; $('ciOk').textContent = ciLabel;
+  const left = String(r['Left with unit'] || '').split(/,\s*/).filter(Boolean);
+  const cond = String(r['Condition at check-in'] || '').split(/,\s*/).filter(Boolean);
+  const leftAll = LEFT.concat(left.filter(v => LEFT.indexOf(v) < 0 && v !== 'Console only'));
+  let me = ''; try { me = localStorage.getItem('td_tech') || ''; } catch (e) {}
+  const chip = (n, v, on) => '<label><input type="checkbox" name="' + n + '" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(v) + '</span></label>';
+  $('ciT').textContent = 'Check in ' + r.Ticket;
+  $('ciBody').innerHTML =
+    '<p class="sub" style="margin:0 0 4px">' + esc(r.Name) + ' \u00b7 ' + esc(r.System || '') + (r['Reported issues'] ? ' \u00b7 ' + esc(r['Reported issues']) : '') + '</p>' +
+    '<label class="fl">Model / color<input class="in" id="ciModel" value="' + esc(r['Model / color'] || '') + '" placeholder="e.g. Slim, white"></label>' +
+    '<label class="fl">Serial # <small style="font-weight:400">(sticker on the back or bottom)</small><input class="in" id="ciSerial" value="' + esc(r['Serial #'] || '') + '" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>' +
+    '<label class="fl">Left with it <small style="font-weight:400">(tap all that apply)</small></label><div class="chips">' + leftAll.map(v => chip('ciLeft', v, left.includes(v))).join('') + '</div>' +
+    '<input class="in" id="ciOther" style="margin-top:8px" placeholder="Anything else" value="' + esc(r['Other items'] || '') + '">' +
+    '<label class="fl">Condition</label><div class="chips">' + COND.map(v => chip('ciCond', v, cond.includes(v))).join('') + '</div>' +
+    '<label class="nb" style="display:block;text-align:center;margin:14px 0 4px;padding:16px;font-size:17px;font-weight:700;cursor:pointer">\ud83d\udcf7 Take check-in photos<input type="file" accept="image/*" multiple hidden id="ciPhIn"></label>' +
+    '<p class="sub" id="ciPhN" style="margin:0 0 6px;text-align:center">' + (r['Photos taken'] === 'Yes' ? 'Photos already on file \u2713' : 'Front, back, ports and any damage') + '</p>' +
+    '<div class="g2"><label class="fl">Your initials<input class="in" id="ciMe" value="' + esc(me) + '" maxlength="4" autocapitalize="characters"></label>' +
+    '<label class="fl">Est. ready<input class="in" type="date" id="ciReady" value="' + esc(r['Est. ready'] || '') + '"></label></div>' +
+    '<label style="display:flex;gap:10px;align-items:center;margin:12px 0 0;font-size:15px"><input type="checkbox" id="ciCopy" checked style="width:22px;height:22px"> Customer got their copy / text</label>' +
+    '<label class="fl">Notes for the tech<textarea class="in" id="ciNote" placeholder="Optional"></textarea></label>';
+  $('ciBox').hidden = false;
+}
+$('ciBody').addEventListener('change', async e => {
+  if (e.target.id !== 'ciPhIn') return;
+  const files = [...e.target.files].slice(0, 10), t = ciT; e.target.value = '';
+  for (const f of files) {
+    $('ciPhN').textContent = 'Saving photo ' + (ciPh + 1) + '\u2026';
+    try { const data = await shrink(f); await new Promise((ok, no) => gs.run.withSuccessHandler(ok).withFailureHandler(no).addPhoto(t, data)); ciPh++; }
+    catch (er) { toast('Photo not saved: ' + (er && er.message || 'error')); }
+  }
+  $('ciPhN').textContent = ciPh ? ciPh + ' photo' + (ciPh > 1 ? 's' : '') + ' saved \u2713 (tap again to add more)' : 'No photos saved yet';
+});
+$('ciNo').addEventListener('click', () => { $('ciBox').hidden = true; });
+$('ciOk').addEventListener('click', () => {
+  const r = rows.find(x => x.Ticket === ciT); if (!r) return;
+  const me = $('ciMe').value.trim().toUpperCase();
+  if (!me) { toast('Add your initials'); $('ciMe').focus(); return; }
+  const hadPhotos = ciPh > 0 || r['Photos taken'] === 'Yes';
+  if (!hadPhotos && !ciWarned && r.Status === 'Booked') { ciWarned = true; $('ciOk').textContent = 'Check in without photos?'; toast('No photos yet \u2014 tap again to check in anyway'); return; }
+  try { localStorage.setItem('td_tech', me); } catch (e) {}
+  const pick = n => [...document.querySelectorAll('#ciBody input[name="' + n + '"]:checked')].map(i => i.value).join(', ');
+  const note = $('ciNote').value.trim();
+  const ch = { 'Model / color': $('ciModel').value.trim(), 'Serial #': $('ciSerial').value.trim().toUpperCase(),
+    'Left with unit': pick('ciLeft') || 'Console only', 'Other items': $('ciOther').value.trim(), 'Condition at check-in': pick('ciCond'),
+    'Photos taken': hadPhotos ? 'Yes' : 'No', 'Tech initials': me, 'Received by': me, 'Customer copy given': $('ciCopy').checked ? 'Yes' : 'No' };
+  if (r.Status === 'Booked') { ch.Status = 'Checked in'; ch['Date in'] = today; }
+  if ($('ciReady').value) ch['Est. ready'] = $('ciReady').value;
+  if (note) ch['Staff notes'] = (r['Staff notes'] ? r['Staff notes'] + '\n' : '') + today + ' ' + me + ': ' + note;
+  const b = $('ciOk'); b.disabled = true; b.textContent = 'Saving\u2026';
+  const done = () => { b.disabled = false; b.textContent = ciLabel; };
+  gs.run.withSuccessHandler(row => { done(); $('ciBox').hidden = true; Object.assign(r, row || ch); render(); toast(r.Ticket + (ch.Status ? ' checked in' : ' saved')); })
+    .withFailureHandler(er => { done(); toast('Not saved: ' + (er && er.message || 'error')); })
+    .updateBooking(ciT, ch);
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (!b) return; const t = b.dataset.ci; if (cur) close(); openCheckin(t); });
 $('caNo').addEventListener('click', () => { $('cashAsk').hidden = true; toast('Left unpaid. Digital payments are logged automatically when the email arrives.'); setTimeout(nextAsk, 800); });
 $('view').addEventListener('click', e => {
   const b = e.target.closest('[data-dp]'); if (!b) return;
