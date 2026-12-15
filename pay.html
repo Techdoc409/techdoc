@@ -114,7 +114,7 @@ $('find').addEventListener('submit', e => {
   $('err').textContent = ''; const b = $('look'); b.disabled = true; b.textContent = 'Looking up…';
   const done = () => { b.disabled = false; b.textContent = 'Show amount due'; };
   if (live) google.script.run.withSuccessHandler(r => { done(); show(r); }).withFailureHandler(er => { done(); $('err').textContent = (er && er.message || 'Something went wrong.').replace(/^Error:\s*/, ''); }).getPayment(t, p);
-  else setTimeout(() => { done(); show({ ticket:t.toUpperCase(), first:'Jordan', system:'PS5', model:'Slim', issues:'No HDMI / no picture', status:'Ready for pickup', quoted:120, paid:0, due:120, pay:{ paypal:'', cashtag:'TechDoc26', venmo:'Tech-Doc' }, shop:{ phone:'(409) 920-3163' } }); }, 300);
+  else setTimeout(() => { done(); show({ ticket:t.toUpperCase(), first:'Jordan', system:'PS5', model:'Slim', issues:'No HDMI / no picture', status:'Ready for pickup', quoted:120, paid:0, due:120, pay:{ paypal:'', cashtag:'TechDoc26', venmo:'Tech-Doc' }, shop:{ phone:'(701) 651-1858' } }); }, 300);
 });
 }
 </script>
