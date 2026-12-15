@@ -41,7 +41,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 <script>
 (function(){
   var API = "https://script.google.com/macros/s/AKfycbxHSBWC3_2iQefVZtfjyvzrEMbxFUIlYrS4ANr1qdkQ9wWWFIfkvqa0AHmCkqruh63TZA/exec", CID = "624511391105-e1tfp890foeehunkua9bj7fn7k7ukroa.apps.googleusercontent.com", KEY = "td_sched_session";
-  var RURI = "https://techdoc409.github.io/techdoc/schedule/";
+  if (location.protocol === "http:" && /techdocnd\.com$/.test(location.hostname)) { location.replace("https:" + location.href.slice(5)); return; }
+  var RURI = location.hostname === "techdoc409.github.io" ? "https://techdoc409.github.io/techdoc/schedule/" : "https://techdocnd.com/techdoc/schedule/";
   function getTok(){ try{ return localStorage.getItem(KEY) || ""; }catch(e){ return ""; } }
   function setTok(v){ try{ localStorage.setItem(KEY, v); }catch(e){} }
   var queue = [], pending = false;
@@ -306,15 +307,15 @@ const warrantyEnd = r => { const d = r['Completed on']; if (!/^\d{4}-\d{2}-\d{2}
 const CLOSED = ['Picked up','Shipped back','Estimate declined','Cancelled','No-show'];
 const COND = ['Clean / good','Scratches / scuffs','Dents / cracks','Port damage visible','Possible liquid','Prior repair / opened','Missing screws / parts','Data loss risk disclosed'];
 const SLOTS = (() => { const a = []; for (let m = 9 * 60; m <= 20 * 60; m += 15) a.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); return a; })();
-const PAY_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';   // one link: status, estimate approval, photos and payment
-const TRACK_URL = 'https://techdoc409.github.io/techdoc/track.html?t=';
+const PAY_URL = 'https://techdocnd.com/techdoc/track.html?t=';   // one link: status, estimate approval, photos and payment
+const TRACK_URL = 'https://techdocnd.com/techdoc/track.html?t=';
 const isShip = r => r['How arriving'] === 'Ship in' || r.Time === 'Mail-in';
 const trackMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. Check on your ' + r.System + ' repair (' + r.Ticket + ') anytime: ' + TRACK_URL + encodeURIComponent(r.Ticket);
 const shipMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', your ' + r.System + ' (' + r.Ticket + ') is on its way back' + (r['Return carrier'] ? ' via ' + r['Return carrier'] : '') + '. Tracking: ' + (r['Return tracking'] || '') + '. Details: ' + TRACK_URL + encodeURIComponent(r.Ticket);
 const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.]/g, '')); return isNaN(n) ? 0 : n; };
 const isWaived = r => /^(waived|warranty)/i.test(r['Paid via'] || '');
 const isPaid = r => isWaived(r) || num(r['Paid $']) > 0 && num(r['Paid $']) >= num(r['Quoted to customer $']) - num(r['Cash discount $']) - 0.005;
-const TAX_RATE = 0.08, CASH_PCT = 3, RECEIPT_URL = 'https://techdoc409.github.io/techdoc/receipt.html?t=';
+const TAX_RATE = 0.08, CASH_PCT = 3, RECEIPT_URL = 'https://techdocnd.com/techdoc/receipt.html?t=';
 const outOfState = r => { if (r['How arriving'] !== 'Ship in') return false; const m = /,\s*([A-Za-z .]+?)\s+\d{5}(-\d{4})?\s*$/.exec(r['Return address'] || ''); if (!m) return false; const st = m[1].trim().toLowerCase(); return st !== 'nd' && st !== 'north dakota'; };
 const calc = (r, labor, parts, ship) => { ship = ship || 0; const tax = outOfState(r) ? 0 : Math.round((parts + (parts > 0 ? ship : 0)) * TAX_RATE * 100) / 100; return { tax, total: Math.round((labor + parts + ship + tax) * 100) / 100 }; };
 const receiptMsg = r => 'Hi ' + String(r.Name).split(' ')[0] + ', thanks for choosing Tech Doc LLC! Here is your receipt for ' + r.Ticket + ': ' + RECEIPT_URL + encodeURIComponent(r.Ticket) + ' How did we do? An honest Google review means a lot: https://g.page/r/CZXt_lDRSQ3HEBM/review Know someone with a broken console? When they check in at techdoc409.github.io/techdoc and pick a friend as how they heard about us, you both get $10 off.';
@@ -497,7 +498,7 @@ function salesHtml(d){
   return h;
 }
 
-const SELL_URL = 'https://techdoc409.github.io/techdoc/sell.html';
+const SELL_URL = 'https://techdocnd.com/techdoc/sell.html';
 let offerData = null;
 function offerMsg(o){ const amt = String(o['Our offer $'] || '').replace(/[^0-9.]/g, ''); return 'Hi ' + String(o.Name).split(' ')[0] + ', this is Tech Doc LLC. We can offer $' + amt + ' for your ' + o['Brand / model'] + '.' + (o['Offer note'] ? ' ' + o['Offer note'] : '') + ' Accept or decline here: ' + SELL_URL + '?o=' + encodeURIComponent(o['Offer #']); }
 function offerCard(o){
@@ -581,7 +582,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-14-b1';
+const BUILD = '2026-12-14-c1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -1248,7 +1249,7 @@ function openSaleEd(t, via, total, name){
 }
 function printTag(r){
   const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print tags'); return; }
-  const track = 'https://techdoc409.github.io/techdoc/track.html?t=' + encodeURIComponent(r.Ticket);
+  const track = 'https://techdocnd.com/techdoc/track.html?t=' + encodeURIComponent(r.Ticket);
   const last4 = String(r.Phone || '').replace(/\D/g, '').slice(-4);
   w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' + esc(r.Ticket) + ' tag</title><style>@page{size:2.25in 1.25in;margin:0}body{margin:0;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#000;background:#fff}.tag{width:2.25in;height:1.25in;box-sizing:border-box;padding:.07in;display:flex;gap:.08in;align-items:center;border:1px dashed #bbb}#qr{width:.95in;height:.95in;flex:none}#qr img,#qr canvas{width:.95in!important;height:.95in!important}b{font-size:19px;display:block;letter-spacing:.5px}small{font-size:10px;display:block;line-height:1.3}@media print{.tag{border:0}.hint{display:none}}.hint{font:14px sans-serif;margin:12px}</style></head><body><div class="tag"><div id="qr"></div><div><b>' + esc(r.Ticket) + '</b><small>' + esc(r.Name) + (last4 ? ' · …' + last4 : '') + '</small><small>' + esc(r.System) + (r['Model / color'] ? ' · ' + esc(r['Model / color']) : '') + '</small><small>In ' + esc(r['Date in'] || today) + (r['Assigned to'] ? ' · Tech ' + esc(r['Assigned to']) : '') + '</small></div></div><p class="hint">Printing… Use a 2.25×1.25 in label, or print on paper and tape it on.</p><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script><script>try{new QRCode(document.getElementById("qr"),{text:' + JSON.stringify(track) + ',width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}catch(e){}setTimeout(function(){window.print();},700);<\/script></body></html>');
   w.document.close();
