@@ -206,7 +206,7 @@ function lookup(){
   const ok = r => { done(); lastT = r.ticket; lastP = p; try { localStorage.setItem('td_track', JSON.stringify({ t: r.ticket, p: p })); } catch (e) {} show(r); };
   const fail = er => { done(); $('res').hidden = true; $('find').hidden = false; $('err').textContent = (er && er.message || 'Something went wrong.').replace(/^Error:\s*/, ''); };
   if (live) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).trackRepair(t, p);
-  else setTimeout(() => ok({ ticket:t.toUpperCase(), first:'Jordan', system:'PS5', model:'Slim', issues:'No HDMI / no picture', status:'In repair', ship:true, dropoff:'', dateIn:'2026-12-04', estReady:'2026-12-09', carrier:'', tracking:'', trackLink:'', quoted:0, paid:0, due:0, shipTo:'', shop:{ phone:'(409) 920-3163' } }), 300);
+  else setTimeout(() => ok({ ticket:t.toUpperCase(), first:'Jordan', system:'PS5', model:'Slim', issues:'No HDMI / no picture', status:'In repair', ship:true, dropoff:'', dateIn:'2026-12-04', estReady:'2026-12-09', carrier:'', tracking:'', trackLink:'', quoted:0, paid:0, due:0, shipTo:'', shop:{ phone:'(701) 651-1858' } }), 300);
 }
 $('find').addEventListener('submit', e => { e.preventDefault(); lookup(); });
 if ($('t').value && $('p').value) lookup();
