@@ -255,6 +255,16 @@ select.in{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xml
 <div class="cfm" id="cashAsk" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="caT" aria-describedby="caP"><h3 id="caT">How did they pay?</h3><p id="caP"></p><div id="caOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><div class="cacts"><button type="button" class="nb" id="caNo" style="width:100%">Not paid yet</button></div></div></div>
 <div class="cfm" id="saleEd" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="seT"><h3 id="seT">Edit sale</h3><p id="seP"></p><div id="seOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><label class="fl" for="seAmt">Amount paid $</label><input class="in" id="seAmt" inputmode="decimal" autocomplete="off"><div class="cacts" style="margin-top:14px"><button type="button" class="nb" id="seNo">Cancel</button><button type="button" class="cdel" id="seOk" style="background:#1f9d55">Save</button></div></div></div>
 <div class="cfm" id="ciBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="ciT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="ciT">Check in</h3><div id="ciBody"></div><div class="cacts" style="margin-top:14px;position:sticky;bottom:-20px;background:var(--card);padding:10px 0"><button type="button" class="nb" id="ciNo">Cancel</button><button type="button" class="cdel" id="ciOk" style="background:#1f9d55">Check in ✓</button></div></div></div>
+<div class="cfm" id="rdBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="rdT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="rdT">Ready for pickup</h3><p id="rdP" style="margin:4px 0 12px"></p>
+<div id="rdQ"><p style="font-weight:700;font-size:17px;margin:6px 0 10px">Has payment been received?</p>
+<div class="cacts" style="flex-wrap:wrap"><button type="button" class="nb" id="rdNo">Not yet</button><button type="button" class="cdel" id="rdYes" style="background:#1f9d55">Yes, they paid</button></div></div>
+<div id="rdPay" hidden><p id="rdMsg" style="margin:4px 0 10px"></p><div id="rdRev"></div>
+<div id="rdMan"><p style="font-weight:700;margin:10px 0 6px">How did they pay?</p><div id="rdOpts" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+<label class="fl">Amount paid<input class="in" id="rdAmt" inputmode="decimal" autocomplete="off"></label>
+<div class="cacts" style="margin-top:14px"><button type="button" class="nb" id="rdBack">Back</button><button type="button" class="cdel" id="rdSave" style="background:#1f9d55">Record &amp; mark ready</button></div></div></div>
+<div id="rdDone" hidden><p id="rdDoneMsg" style="margin:4px 0 12px"></p><div class="cacts"><a class="nb" id="rdText" target="_top" style="text-align:center;text-decoration:none">Text customer</a><button type="button" class="cdel" id="rdClose" style="background:#1f9d55">Done</button></div></div>
+<div id="rdCancelRow" style="margin-top:12px;text-align:center"><button type="button" class="nb" id="rdCancel" style="border:0;background:none;text-decoration:underline">Cancel</button></div>
+</div></div>
 <div class="cfm" id="wiBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="wiT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="wiT">New walk-in</h3>
 <label class="fl">Customer name<input class="in" id="wiName" autocomplete="off"></label>
 <label class="fl">Phone<input class="in" id="wiPhone" type="tel" inputmode="tel" autocomplete="off"></label>
@@ -376,6 +386,7 @@ const nxLabel = s => ({ 'Waiting on approval': 'Send estimate', 'Repair complete
 function advance(t, btn){
   const r = rows.find(x => x.Ticket === t), to = r && nextStatus(r); if (!to) return;
   if (to === 'Checked in') { openCheckin(t); return; }
+  if (to === 'Ready for pickup') { openReady(t); return; }
   if (to === 'Waiting on approval') { open(t); toast('Enter labor and parts, then tap Send estimate'); return; }
   if (to === 'Shipped back' && !r['Return tracking']) { open(t); toast('Add the tracking #, then set Shipped back'); return; }
   btn.disabled = true; btn.textContent = 'Saving…';
@@ -570,7 +581,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-13-d1';
+const BUILD = '2026-12-14-a1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -635,6 +646,7 @@ function tidyTicket(r, tel){
     const techs = [...new Set(rows.map(x => String(x['Assigned to'] || x['Tech initials'] || '').toUpperCase()).concat([myTech()]).filter(Boolean))];
     const ab = document.createElement('div'); ab.className = 'tact';
     ab.innerHTML = (r.Status === 'Booked' ? '<button type="button" class="nb" data-ci="' + esc(r.Ticket) + '">✓ Check in</button>' : '')
+      + (SHOP.includes(r.Status) && r.Status !== 'Ready for pickup' && !isShip(r) ? '<button type="button" class="nb" data-rdy="' + esc(r.Ticket) + '" style="background:#1f9d55;color:#fff;border-color:#1f9d55">\ud83d\udce6 Ready for pickup</button>' : '')
       + (!isPaid(r) && num(r['Quoted to customer $']) > 0 ? '<button type="button" class="nb" data-mp="' + esc(r.Ticket) + '">$ Mark paid</button>' : '')
       + '<button type="button" class="nb" data-tag="' + esc(r.Ticket) + '">🏷 Print tag</button>'
       + '<label class="tasg">Tech<input class="in" data-asg="' + esc(r.Ticket) + '" list="techL" value="' + esc(r['Assigned to'] || '') + '" placeholder="—" maxlength="4" autocapitalize="characters" autocomplete="off"></label>'
@@ -1114,6 +1126,77 @@ $('ciOk').addEventListener('click', () => {
     .updateBooking(ciT, ch);
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-ci]'); if (!b) return; const t = b.dataset.ci; if (cur) close(); openCheckin(t); });
+/* Ready for pickup: ask about payment, auto-check payment emails, then mark ready + notify */
+let rdT = '', rdVia = '', rdRevRow = 0;
+const rdDue = r => isWaived(r) ? 0 : Math.max(0, num(r['Quoted to customer $']) - num(r['Cash discount $']) - num(r['Paid $']));
+function rdShow(sec){ ['rdQ', 'rdPay', 'rdDone'].forEach(s => { $(s).hidden = s !== sec; }); $('rdCancelRow').hidden = sec === 'rdDone'; }
+function openReady(t){
+  const r = rows.find(x => x.Ticket === t); if (!r) return;
+  rdT = t; rdVia = ''; rdRevRow = 0;
+  const due = rdDue(r);
+  $('rdP').textContent = r.Ticket + ' · ' + r.Name + ' · ' + (r.System || '') + (due > 0 ? ' · $' + due.toFixed(2) + ' due' : ' · nothing due');
+  $('rdBox').hidden = false;
+  if (isPaid(r) || due === 0 && num(r['Quoted to customer $']) > 0) { rdShow('rdPay'); $('rdMan').hidden = true; $('rdRev').innerHTML = ''; $('rdMsg').textContent = '✓ Payment already recorded. Marking ready…'; rdMark({}); return; }
+  rdShow('rdQ');
+}
+function rdOpts(){
+  const opts = ['Cash', 'Cash App', 'Venmo', 'PayPal', 'Card', 'Other'];
+  $('rdOpts').innerHTML = opts.map(o => '<button type="button" class="nb' + (o === rdVia ? ' on' : '') + '" data-rdv="' + esc(o) + '" style="min-height:44px">' + esc(o) + '</button>').join('');
+}
+$('rdNo').addEventListener('click', () => { rdShow('rdPay'); $('rdMan').hidden = true; $('rdRev').innerHTML = ''; $('rdMsg').textContent = 'Marking ready…'; rdMark({}); });
+$('rdYes').addEventListener('click', () => {
+  const r = rows.find(x => x.Ticket === rdT); if (!r) return;
+  rdShow('rdPay'); $('rdMan').hidden = true; $('rdRev').innerHTML = '';
+  $('rdMsg').textContent = '🔎 Checking PayPal, Venmo, Cash App and Square emails…';
+  gs.run.withSuccessHandler(res => {
+    if (res && res.row) Object.assign(r, res.row);
+    if (isPaid(r)) { $('rdMsg').textContent = '✓ Found it: $' + num(r['Paid $']).toFixed(2) + (r['Paid via'] ? ' via ' + r['Paid via'] : '') + '. Marking ready…'; render(); rdMark({}); return; }
+    const rev = (res && res.review) || [];
+    $('rdMsg').textContent = rev.length ? 'Not matched automatically. Is it one of these?' : 'Couldn’t find it in your payment emails. Pick how they paid:';
+    $('rdRev').innerHTML = rev.map(p => '<button type="button" class="nb" data-rdrev="' + esc(p.row) + '" data-app="' + esc(p.app) + '" data-amt="' + esc(p.amount) + '" style="display:block;width:100%;text-align:left;margin:0 0 8px;min-height:44px">$' + esc(String(p.amount).replace(/^\$/, '')) + ' ' + esc(p.app) + ' from ' + esc(p.from || 'unknown') + ' <small>' + esc(p.when) + '</small></button>').join('');
+    rdOpts(); $('rdAmt').value = rdDue(r).toFixed(2); $('rdMan').hidden = false;
+  }).withFailureHandler(er => {
+    $('rdMsg').textContent = 'Couldn’t check emails (' + (er && er.message || 'error') + '). Pick how they paid:';
+    rdOpts(); $('rdAmt').value = rdDue(r).toFixed(2); $('rdMan').hidden = false;
+  }).payCheck(rdT);
+});
+$('rdBox').addEventListener('click', e => {
+  const v = e.target.closest('[data-rdv]'); if (v) { rdVia = v.dataset.rdv; rdRevRow = 0; rdOpts(); return; }
+  const p = e.target.closest('[data-rdrev]');
+  if (p) { const m = { 'Square': 'Card' }; rdVia = m[p.dataset.app] || p.dataset.app; if (!['Cash', 'Cash App', 'Venmo', 'PayPal', 'Card', 'Other'].includes(rdVia)) rdVia = 'Other'; rdRevRow = Number(p.dataset.rdrev) || 0; $('rdAmt').value = num(p.dataset.amt).toFixed(2); rdOpts(); [...$('rdRev').children].forEach(b => b.classList.toggle('on', b === p)); }
+});
+$('rdBack').addEventListener('click', () => rdShow('rdQ'));
+$('rdSave').addEventListener('click', () => {
+  const r = rows.find(x => x.Ticket === rdT); if (!r) return;
+  if (!rdVia) { toast('Pick how they paid'); return; }
+  const amt = num($('rdAmt').value); if (!(amt > 0)) { toast('Enter the amount paid'); return; }
+  const ch = { 'Paid via': rdVia, 'Paid $': (num(r['Paid $']) + amt).toFixed(2) };
+  if (!r['Paid on']) ch['Paid on'] = today;
+  const rev = rdRevRow;
+  $('rdMan').hidden = true; $('rdRev').innerHTML = ''; $('rdMsg').textContent = 'Saving payment and marking ready…';
+  rdMark(ch, () => { if (rev) gs.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).dismissPayment(rev); });
+});
+function rdMark(extra, after){
+  const t = rdT, r = rows.find(x => x.Ticket === t); if (!r) return;
+  const ch = Object.assign({}, extra); if (r.Status !== 'Ready for pickup') ch.Status = 'Ready for pickup';
+  if (!Object.keys(ch).length) { rdFinish(r); return; }
+  gs.run.withSuccessHandler(row => { Object.assign(r, row || ch); render(); if (after) after(); rdFinish(r); })
+    .withFailureHandler(er => { $('rdMsg').textContent = 'Not saved: ' + (er && er.message || 'error') + '. Try again.'; $('rdMan').hidden = false; })
+    .updateBooking(t, ch);
+}
+function rdFinish(r){
+  const due = rdDue(r), first = String(r.Name || '').trim().split(/\s+/)[0];
+  const mailed = !!r['Ready notice sent'] || (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(r.Email || '').trim()) && r['Notify when ready'] !== 'No');
+  $('rdDoneMsg').innerHTML = '<b>' + esc(r.Ticket) + ' is Ready for pickup.</b><br>' + (isPaid(r) ? '✓ Paid' + (r['Paid via'] ? ' (' + esc(r['Paid via']) + ')' : '') : '$' + due.toFixed(2) + ' due at pickup') + '<br>'
+    + (mailed ? '✉️ Pickup email sent to ' + esc(r.Email) + '.' : r.Email ? 'Email not sent (notifications are off for this customer).' : 'No email on file, so text them:');
+  const msg = 'Hi ' + first + ', your ' + (r.System || 'repair') + ' is ready for pickup at Tech Doc! ' + (isPaid(r) ? 'You’re all paid up. ' : 'Balance due: $' + due.toFixed(2) + '. ') + '5623 Carolville Loop, Williston. Open 9 AM to 8 PM every day. Track it: ' + TRACK_URL + encodeURIComponent(r.Ticket);
+  $('rdText').href = 'sms:' + digits10(r.Phone) + '?&body=' + encodeURIComponent(msg);
+  rdShow('rdDone'); toast(r.Ticket + ' → Ready for pickup');
+}
+$('rdClose').addEventListener('click', () => { $('rdBox').hidden = true; });
+$('rdText').addEventListener('click', () => { setTimeout(() => { $('rdBox').hidden = true; }, 300); });
+$('rdCancel').addEventListener('click', () => { $('rdBox').hidden = true; });
+document.addEventListener('click', e => { const b = e.target.closest('[data-rdy]'); if (!b) return; if (cur) close(); openReady(b.dataset.rdy); });
 /* walk-in: make the ticket in the shop, then go straight to check-in */
 function openWalkin(){
   ['wiName', 'wiPhone', 'wiEmail', 'wiSys', 'wiIssue'].forEach(i => { $(i).value = ''; });
