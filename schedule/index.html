@@ -581,7 +581,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-14-a1';
+const BUILD = '2026-12-14-b1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -848,16 +848,37 @@ function expHtml(d){
   return h;
 }
 
+const rvBiz = p => p.biz && !/google play/i.test(p.desc);
 function reviewHtml(d){
-  const list = d.review || []; if (!list.length) return '';
-  return '<div class="box" style="border-color:#c62127"><h3>To review (' + list.length + ')</h3><p class="fine" style="font-size:13px;color:var(--mute);margin:0 0 8px">Purchases found in your eBay, Amazon and PayPal emails. Pick a category to save it, or skip it if it was personal.</p>'
-    + list.map(p => '<div class="rvw" data-rv="' + esc(p.id) + '"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(p.store) + ' · ' + esc(p.desc) + '</b><b>' + m2(p.amount) + '</b></div>'
-      + '<div class="fine" style="font-size:12px;color:var(--mute)">' + esc(fmtDay(p.date)) + (p.order ? ' · order ' + esc(p.order) : '') + '</div>'
+  const list = (d.review || []).slice().sort((a, b) => rvBiz(b) - rvBiz(a)), likely = list.filter(rvBiz).length;
+  const scan = '<div class="acts" style="margin-top:6px"><button type="button" class="nb" data-rvscan>🔎 Scan last 60 days</button></div>';
+  if (!list.length) return '<div class="box"><h3 style="margin:0 0 4px">Purchase tracker</h3><p class="fine" style="font-size:13px;color:var(--mute);margin:0">Receipts from Amazon, eBay, PayPal, AliExpress, Temu, Walmart, Home Depot, Harbor Freight, iFixit, Pirate Ship, Meta ads, VistaPrint, Cash App and Venmo payments you send, and other order confirmations show up here for a quick add. Nothing new right now.</p>' + scan + '</div>';
+  return '<div class="box" style="border-color:#c62127"><h3>To review (' + list.length + ')</h3><p class="fine" style="font-size:13px;color:var(--mute);margin:0 0 8px">Purchases found in your receipt emails. <b style="color:var(--ink)">Shop</b> = looks like a business buy (the category is picked for you). Save it, change the category, or skip it if it was personal.</p>'
+    + (likely > 1 ? '<div class="acts" style="margin:0 0 10px"><button type="button" class="nb" data-rvall style="background:#1f9d55;color:#fff;border-color:#1f9d55;font-weight:700">✓ Add all ' + likely + ' shop purchases</button></div>' : '')
+    + list.map(p => { const sug = rvBiz(p) && p.cat ? p.cat : ''; return '<div class="rvw" data-rv="' + esc(p.id) + '"' + (rvBiz(p) ? ' data-rvbiz="1"' : '') + '><div style="display:flex;justify-content:space-between;gap:10px"><b>' + (rvBiz(p) ? '<span style="background:#1f9d55;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;margin-right:6px;vertical-align:2px">Shop</span>' : '') + esc(p.store) + ' · ' + esc(p.desc) + '</b><b>' + m2(p.amount) + '</b></div>'
+      + '<div class="fine" style="font-size:12px;color:var(--mute)">' + esc(fmtDay(p.date)) + (p.order ? ' · order ' + esc(p.order) : '') + (rvBiz(p) ? '' : ' · personal or business? check it') + '</div>'
       + '<input class="in" data-rvwhat placeholder="What was it? (optional, e.g. PS5 fans x2)" style="margin-top:6px">'
-      + '<div style="display:flex;gap:6px;margin-top:6px"><select class="in" data-rvcat style="flex:1">' + d.cats.map(c => '<option>' + esc(c) + '</option>').join('') + '</select></div>'
-      + '<div class="acts" style="margin-top:6px"><button type="button" class="nb" data-rvok style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Save</button><button type="button" class="nb" data-rvskip>Personal, skip</button></div></div>').join('')
-    + '</div>';
+      + '<div style="display:flex;gap:6px;margin-top:6px"><select class="in" data-rvcat style="flex:1">' + d.cats.map(c => '<option' + (c === sug ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></div>'
+      + '<div class="acts" style="margin-top:6px"><button type="button" class="nb" data-rvok style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Save</button><button type="button" class="nb" data-rvskip>Personal, skip</button></div></div>'; }).join('')
+    + scan + '</div>';
 }
+$('view').addEventListener('click', async e => {
+  const sc = e.target.closest('[data-rvscan]'), all = e.target.closest('[data-rvall]');
+  if (sc) {
+    sc.disabled = true; sc.textContent = 'Scanning…';
+    gs.run.withSuccessHandler(r => { toast(r && r.added ? r.added + ' new purchase' + (r.added > 1 ? 's' : '') + ' found' : 'No new purchases found'); loadExp(); })
+      .withFailureHandler(er => { sc.disabled = false; sc.textContent = '🔎 Scan last 60 days'; toast('Scan failed: ' + (er && er.message || 'error')); }).scanPurchases(60);
+    return;
+  }
+  if (!all) return;
+  const boxes = [...document.querySelectorAll('[data-rv][data-rvbiz]')]; all.disabled = true; all.textContent = 'Adding…';
+  let n = 0;
+  for (const box of boxes) {
+    const dec = { category: box.querySelector('[data-rvcat]').value, what: box.querySelector('[data-rvwhat]').value.trim() };
+    await new Promise(ok => gs.run.withSuccessHandler(() => { n++; ok(); }).withFailureHandler(ok).reviewPurchase(box.dataset.rv, dec));
+  }
+  toast(n + ' added to expenses'); loadExp();
+});
 $('view').addEventListener('click', e => {
   const ok = e.target.closest('[data-rvok]'), sk = e.target.closest('[data-rvskip]'); if (!ok && !sk) return;
   const box = e.target.closest('[data-rv]'), id = box.dataset.rv;
