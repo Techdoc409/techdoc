@@ -145,6 +145,6 @@ $('find').addEventListener('submit', e => { e.preventDefault(); lookup(); });
 if ($('t').value && $('p').value) lookup();
 }
 </script>
-<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});</script>
 </body>
 </html>
