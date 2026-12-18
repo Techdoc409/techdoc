@@ -16,7 +16,7 @@ a{color:var(--red2)}a:hover{color:#fff}
 .wrap{max-width:760px;margin:0 auto;padding:0 20px}
 header{border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:12px;height:64px}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:900 20px Archivo,sans-serif}
+.brand{white-space:nowrap;display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:900 20px Archivo,sans-serif}
 .brand img{width:36px;height:36px;border-radius:9px}
 .brand small{color:var(--red2);font-size:12px;letter-spacing:.08em}
 header .call{margin-left:auto;font-weight:600;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 14px;white-space:nowrap}
@@ -48,13 +48,15 @@ li.no:before{width:12px;height:0;border-left:0;border-bottom:3px solid var(--red
 .btn.o{border:2px solid #fff;color:#fff}.btn.o:hover{background:rgba(255,255,255,.12)}
 footer{color:var(--mute);font-size:14px;padding:10px 0 40px}
 [hidden]{display:none!important}
+.call .short{display:none}
+@media(max-width:420px){.call .full{display:none}.call .short{display:inline}}
 @media print{body{background:#fff;color:#000}.chips,.cta,header .call{display:none}section.card{border-color:#ccc;background:#fff;break-inside:avoid}li{border-color:#ddd}.lead,.sub,footer{color:#333}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <a class="brand" href="https://techdocnd.com/"><img src="icon-192.png" alt="">Tech Doc<small>LLC</small></a>
-  <a class="call" href="tel:+17016511858">Call (701) 651-1858</a>
+  <a class="call" href="tel:+17016511858"><span class="full">Call (701) 651-1858</span><span class="short">Call us</span></a>
 </div></header>
 
 <main class="wrap">
