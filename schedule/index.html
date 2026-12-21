@@ -134,7 +134,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <button role="tab" data-v="done">Done</button>
 <button role="tab" data-v="more" aria-haspopup="true">More ▾</button>
 </nav>
-<div class="moremenu" id="moreMenu" hidden><button type="button" data-mv="week">Week</button><button type="button" data-mv="search">Search</button><button type="button" data-mv="sales">Sales</button><button type="button" data-mv="exp">Expenses</button><button type="button" data-mv="buy">Buy offers</button></div>
+<div class="moremenu" id="moreMenu" hidden><button type="button" data-mv="unpaid">Not paid</button><button type="button" data-mv="week">Week</button><button type="button" data-mv="search">Search</button><button type="button" data-mv="sales">Sales</button><button type="button" data-mv="exp">Expenses</button><button type="button" data-mv="buy">Buy offers</button></div>
 </header>
 
 <style>
@@ -254,7 +254,7 @@ select.in{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xml
 .cdel{border:0;background:#c62127;color:#fff}
 .cdel:disabled{opacity:.6}
 </style>
-<div class="cfm" id="cashAsk" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="caT" aria-describedby="caP"><h3 id="caT">How did they pay?</h3><p id="caP"></p><div id="caOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><div class="cacts"><button type="button" class="nb" id="caNo" style="width:100%">Not paid yet</button></div></div></div>
+<div class="cfm" id="cashAsk" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="caT" aria-describedby="caP"><h3 id="caT">How did they pay?</h3><p id="caP"></p><div id="caOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><div class="cacts"><button type="button" class="nb" id="caNo">Not paid yet</button><button type="button" class="nb" id="caAll">See all unpaid</button></div></div></div>
 <div class="cfm" id="saleEd" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="seT"><h3 id="seT">Edit sale</h3><p id="seP"></p><div id="seOpts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0"></div><label class="fl" for="seAmt">Amount paid $</label><input class="in" id="seAmt" inputmode="decimal" autocomplete="off"><div class="cacts" style="margin-top:14px"><button type="button" class="nb" id="seNo">Cancel</button><button type="button" class="cdel" id="seOk" style="background:#1f9d55">Save</button></div></div></div>
 <div class="cfm" id="ciBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="ciT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="ciT">Check in</h3><div id="ciBody"></div><div class="cacts" style="margin-top:14px;position:sticky;bottom:-20px;background:var(--card);padding:10px 0"><button type="button" class="nb" id="ciNo">Cancel</button><button type="button" class="cdel" id="ciOk" style="background:#1f9d55">Check in ✓</button></div></div></div>
 <div class="cfm" id="rdBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="rdT" style="max-width:460px;max-height:92vh;overflow:auto"><h3 id="rdT">Ready for pickup</h3><p id="rdP" style="margin:4px 0 12px"></p>
@@ -409,7 +409,7 @@ function advance(t, btn){
 
 let upRange = 'all';
 function render(){
-  if (!askedOnOpen && rows.length && canEdit) { askedOnOpen = true; payQueue = rows.filter(r => DONE.includes(r.Status) && !isPaid(r)); setTimeout(nextAsk, 600); }
+  if (!askedOnOpen && rows.length && canEdit) { askedOnOpen = true; payQueue = rows.filter(r => DONE.includes(r.Status) && !isPaid(r) && r['Paid via'] !== 'Not paid'); setTimeout(nextAsk, 600); }
   const act = rows.filter(r => !['Cancelled','No-show'].includes(r.Status));
   $('stats').innerHTML = [
     [act.filter(r => r['Drop-off date'] === today).length, 'drop-offs today'],
@@ -421,7 +421,7 @@ function render(){
   if (view === 'day') {
     const list = rows.filter(r => r['Drop-off date'] === day).sort(byWhen);
     h = `<div class="nav"><button class="nb" data-go="-1" aria-label="Previous day">‹</button><h2>${esc(day === today ? 'Today · ' + fmtDay(day) : fmtDay(day, { weekday:'long', month:'short', day:'numeric' }))}</h2><button class="nb" data-go="1" aria-label="Next day">›</button>${day !== today ? '<button class="nb" data-go="0">Today</button>' : ''}</div>`;
-    if (canEdit) h = '<button type="button" class="nb walk" data-walkin="1">+ Walk-in customer</button>' + h + (day === today ? attention() : '');
+    if (canEdit) h = '<button type="button" class="nb walk" data-walkin="1">+ Walk-in customer</button>' + h + (day === today ? unpaidLink() + attention() : '');
     h += list.length ? list.map(card).join('') : '<div class="empty">No drop-offs booked for this day.</div>';
   } else if (view === 'up') {
     const lim = upRange === 'week' ? addDays(today, 7) : '9999-12-31';
@@ -449,6 +449,8 @@ function render(){
     });
     if (!h) h = '<div class="empty">' + (mineOnly ? 'Nothing assigned to you right now.' : 'No consoles in the shop right now.') + '</div>';
     h = (canEdit ? '<button type="button" class="nb walk" data-walkin="1">+ Walk-in customer</button>' : '') + shopBar() + h;
+  } else if (view === 'unpaid') {
+    h = unpaidHtml();
   } else if (view === 'exp') {
     h = '<div class="empty">Loading expenses\u2026</div>';
     setTimeout(loadExp, 0);
@@ -568,7 +570,7 @@ $('stats').addEventListener('click', e => {
   const b = e.target.closest('[data-sv]'); if (!b) return;
   const t = document.querySelector('.tabs [data-v="' + b.dataset.sv + '"]'); if (t) t.click();
 });
-const MORE = { week: 'Week', search: 'Search', sales: 'Sales', exp: 'Expenses', buy: 'Buy offers' };
+const MORE = { unpaid: 'Not paid', week: 'Week', search: 'Search', sales: 'Sales', exp: 'Expenses', buy: 'Buy offers' };
 function setView(v){
   view = v; $('moreMenu').hidden = true;
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.v === v || (x.dataset.v === 'more' && !!MORE[v]))));
@@ -591,7 +593,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-17-e1';
+const BUILD = '2026-12-20-u1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -1049,6 +1051,62 @@ $('pb').addEventListener('click', e => {
   setTimeout(() => { window.location.href = 'sms:' + tel + '?&body=' + encodeURIComponent(body); }, 400);
 });
 
+/* Not paid list: every finished repair without payment, each with Paid / Not paid / No payment required */
+const unpaidRows = () => rows.filter(r => DONE.includes(r.Status) && !isPaid(r)).sort((a, b) => String(b['Completed on'] || b['Drop-off date'] || '').localeCompare(String(a['Completed on'] || a['Drop-off date'] || '')));
+const dueOf = r => Math.max(0, Math.round((num(r['Quoted to customer $']) - num(r['Cash discount $']) - num(r['Paid $'])) * 100) / 100);
+let upOpen = '', upVia = '';
+function unpaidCard(r){
+  const q = num(r['Quoted to customer $']), due = dueOf(r), marked = r['Paid via'] === 'Not paid', sofar = num(r['Paid $']);
+  let h = '<div class="sbox upc" data-upt="' + esc(r.Ticket) + '">'
+    + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:16px">' + esc(r.Name) + ' <small style="color:var(--mute);font-weight:500">' + esc(r.Ticket) + '</small></b>'
+    + '<b style="white-space:nowrap;color:' + (q ? '#c62127' : 'var(--mute)') + '">' + (q ? '$' + due.toFixed(2) + ' due' : 'No price') + '</b></div>'
+    + '<div style="font-size:14px;color:var(--mute);margin:4px 0 10px">' + esc(r.System) + ' \u2014 ' + esc(r['Reported issues']) + '<br>' + esc(r.Status) + (r['Completed on'] ? ' ' + esc(fmtDay(String(r['Completed on']).slice(0, 10))) : '') + (sofar > 0 ? ' \u00b7 $' + sofar.toFixed(2) + ' paid so far' : '') + (marked ? ' \u00b7 <b style="color:#c62127">Marked not paid</b>' : '') + '</div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">'
+    + '<button type="button" class="nb" data-upa="paid" style="min-height:48px;font-weight:700;background:#1f9d55;color:#fff;border-color:#1f9d55">Paid</button>'
+    + '<button type="button" class="nb" data-upa="no" style="min-height:48px;font-weight:700"' + (marked ? ' disabled' : '') + '>Not paid</button>'
+    + '<button type="button" class="nb" data-upa="free" style="min-height:48px;font-weight:700;line-height:1.15">No payment required</button></div>';
+  if (upOpen === r.Ticket) {
+    const cash = Math.max(0, Math.round((q * (1 - CASH_PCT / 100) - sofar) * 100) / 100);
+    h += '<div style="margin-top:12px"><label class="fl">How did they pay?</label><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:6px 0 10px">'
+      + ['Cash', 'Cash App', 'Venmo', 'PayPal', 'Card', 'Other'].map(v => '<button type="button" class="nb' + (upVia === v ? ' on' : '') + '" data-upv="' + esc(v) + '" data-amt="' + (v === 'Cash' && q ? cash : due).toFixed(2) + '" style="min-height:44px">' + esc(v) + '</button>').join('')
+      + '</div><label class="fl">Amount paid $</label><input class="in" data-upamt inputmode="decimal" autocomplete="off" value="' + (q ? due.toFixed(2) : '') + '" placeholder="' + (q ? '' : 'Total they paid') + '">'
+      + '<div class="cacts" style="margin-top:10px"><button type="button" class="nb" data-upa="cancel">Cancel</button><button type="button" class="cdel" data-upa="save" style="background:#1f9d55">Save payment</button></div></div>';
+  }
+  return h + '</div>';
+}
+function unpaidHtml(){
+  const list = unpaidRows();
+  if (!list.length) return '<div class="empty">Everything is paid \u2713</div>';
+  const total = list.reduce((s, r) => s + dueOf(r), 0), np = list.filter(r => !num(r['Quoted to customer $'])).length;
+  return '<div class="day-h"><span>' + list.length + ' finished repair' + (list.length === 1 ? '' : 's') + ' not paid</span><span>$' + total.toFixed(2) + ' due' + (np ? ' \u00b7 ' + np + ' no price' : '') + '</span></div>' + list.map(unpaidCard).join('');
+}
+const unpaidLink = () => { if (!canEdit) return ''; const n = unpaidRows().length; return n ? '<button type="button" class="nb" data-gounpaid="1" style="width:100%;margin:0 0 12px;min-height:48px;font-weight:700">\ud83d\udcb5 ' + n + ' not paid yet \u2014 review</button>' : ''; };
+$('view').addEventListener('click', e => {
+  if (e.target.closest('[data-gounpaid]')) { setView('unpaid'); return; }
+  const v = e.target.closest('[data-upv]');
+  if (v) { upVia = v.dataset.upv; v.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === v)); const inp = v.closest('.upc').querySelector('[data-upamt]'); if (num(v.dataset.amt) > 0) inp.value = v.dataset.amt; return; }
+  const b = e.target.closest('[data-upa]'); if (!b) return;
+  const t = b.closest('.upc').dataset.upt, r = rows.find(x => x.Ticket === t); if (!r) return;
+  const a = b.dataset.upa;
+  if (a === 'paid') { upOpen = upOpen === t ? '' : t; upVia = ''; render(); return; }
+  if (a === 'cancel') { upOpen = ''; upVia = ''; render(); return; }
+  let f, msg;
+  if (a === 'no') { f = { 'Paid via': 'Not paid' }; msg = t + ' marked not paid'; }
+  else if (a === 'free') { f = { 'Paid via': 'Waived (free)', 'Paid $': '0.00', 'Paid on': today }; msg = t + ': no payment required'; }
+  else {
+    if (!upVia) { toast('Tap how they paid'); return; }
+    const amt = num(b.closest('.upc').querySelector('[data-upamt]').value);
+    if (!(amt > 0)) { toast('Enter the amount paid'); return; }
+    const paid = num(r['Paid $']) + amt;
+    f = { 'Paid via': upVia, 'Paid $': paid.toFixed(2), 'Paid on': today };
+    if (!num(r['Quoted to customer $'])) f['Quoted to customer $'] = paid.toFixed(2);
+    msg = upVia + ' payment recorded for ' + t;
+  }
+  b.disabled = true; b.textContent = 'Saving\u2026';
+  gs.run.withSuccessHandler(row => { Object.assign(r, row || f); upOpen = ''; upVia = ''; render(); toast(msg); })
+    .withFailureHandler(er => { b.disabled = false; render(); toast('Not saved: ' + (er && er.message || 'error')); }).updateBooking(t, f);
+});
+$('caAll').addEventListener('click', () => { $('cashAsk').hidden = true; payQueue = []; setView('unpaid'); });
 /* payment reminder: a finished repair that isn't marked paid */
 let payQueue = [], askedOnOpen = false;
 function nextAsk(){ if (!$('cashAsk').hidden || cur) return; const r = payQueue.shift(); if (r) askCash(r); }
