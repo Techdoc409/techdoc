@@ -360,9 +360,16 @@ function load(){
   else ok(mock());
 }
 
+/* missed drop-off: one-tap "we missed you" text */
+const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : -1; };
+const isMissed = r => { if (r.Status !== 'Booked' || isShip(r)) return false; const d = String(r['Drop-off date'] || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today) return false; if (d < today) return true; const n = new Date(), tm = toMin(r.Time); return tm >= 0 && n.getHours() * 60 + n.getMinutes() > tm + 15; };
+const missMsg = r => { const d = String(r['Drop-off date']).slice(0, 10); return 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. We missed you for your ' + fmtTime(r.Time) + ' drop-off ' + (d === today ? 'today' : 'on ' + fmtDay(d)) + ' for your ' + r.System + ' repair (' + r.Ticket + '). No problem! Reply here or call (701) 651-1858 to pick a new time, or rebook online: https://techdocnd.com/techdoc/'; };
+const missSent = t => { try { return !!localStorage.getItem('td_miss_' + t); } catch (e) { return false; } };
+const missBtn = r => canEdit && isMissed(r) && digits10(r.Phone) ? '<a class="nx" data-miss="' + esc(r.Ticket) + '" href="sms:' + esc(digits10(r.Phone)) + '?&body=' + esc(encodeURIComponent(missMsg(r))) + '" target="_top" style="text-decoration:none;text-align:center;background:#c62127;color:#fff;border-color:#c62127">' + (missSent(r.Ticket) ? 'Text again \ud83d\udcf1' : 'Missed you \ud83d\udcf1') + '</a>' : '';
+document.addEventListener('click', e => { const a = e.target.closest('[data-miss]'); if (!a) return; try { localStorage.setItem('td_miss_' + a.dataset.miss, '1'); } catch (er) {} setTimeout(() => { if (typeof render === 'function') render(); }, 1500); });
 function card(r){
   const closed = CLOSED.includes(r.Status);
-  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}${r['Assigned to'] ? ' <span class="pill">\ud83d\udd27 ' + esc(r['Assigned to']) + '</span>' : ''}</div></button>${canEdit && nextStatus(r) ? `<button type="button" class="nx" data-nx="${esc(r.Ticket)}">${esc(nxLabel(nextStatus(r)))} →</button>` : ''}</div>`;
+  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}${r['Assigned to'] ? ' <span class="pill">\ud83d\udd27 ' + esc(r['Assigned to']) + '</span>' : ''}</div></button>${canEdit && nextStatus(r) ? `<button type="button" class="nx" data-nx="${esc(r.Ticket)}">${esc(nxLabel(nextStatus(r)))} →</button>` : ''}${missBtn(r)}</div>`;
 }
 /* needs attention, walk-ins, my repairs */
 let mineOnly = false;
@@ -373,7 +380,8 @@ function attention(){
   const est = rows.filter(r => r.Status === 'Waiting on approval' && String(r['Estimate sent on'] || '9999') <= addDays(today, -2));
   const parts = rows.filter(r => r.Status === 'Waiting on parts');
   const slow = rows.filter(r => ['Checked in', 'Diagnosing', 'Approved', 'In repair', 'Testing'].includes(r.Status) && r['Date in'] && r['Date in'] <= addDays(today, -7));
-  const groups = [['Ready but not paid', ready], ['Estimate waiting 2+ days', est], ['Waiting on parts', parts], ['In the shop 7+ days', slow]].filter(g => g[1].length);
+  const missed = rows.filter(isMissed);
+  const groups = [['Missed drop-off', missed], ['Ready but not paid', ready], ['Estimate waiting 2+ days', est], ['Waiting on parts', parts], ['In the shop 7+ days', slow]].filter(g => g[1].length);
   if (!groups.length) return '<div class="attn" style="border-color:var(--line)"><h3 style="color:var(--mute)">Nothing needs attention ✓</h3></div>';
   return '<div class="attn"><h3>Needs attention</h3>' + groups.map(g => '<div class="day-h"><span>' + esc(g[0]) + '</span><span>' + g[1].length + '</span></div>' + g[1].map(card).join('')).join('') + '</div>';
 }
@@ -593,7 +601,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-20-u1';
+const BUILD = '2026-12-22-m1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
