@@ -381,7 +381,10 @@ function attention(){
   const parts = rows.filter(r => r.Status === 'Waiting on parts');
   const slow = rows.filter(r => ['Checked in', 'Diagnosing', 'Approved', 'In repair', 'Testing'].includes(r.Status) && r['Date in'] && r['Date in'] <= addDays(today, -7));
   const missed = rows.filter(isMissed);
-  const groups = [['Missed drop-off', missed], ['Ready but not paid', ready], ['Estimate waiting 2+ days', est], ['Waiting on parts', parts], ['In the shop 7+ days', slow]].filter(g => g[1].length);
+  const shipOff = ['Shipped back', 'Picked up', 'Cancelled', 'No-show', 'Estimate declined'];
+  const shipNow = rows.filter(r => isShip(r) && shipOff.indexOf(r.Status) < 0 && (isWaived(r) || (num(r['Quoted to customer $']) > 0 && isPaid(r))));
+  const shipOwed = rows.filter(r => isShip(r) && shipOff.indexOf(r.Status) < 0 && !isPaid(r) && num(r['Quoted to customer $']) > 0 && (/^Approved/.test(r['Estimate response'] || '') || ['Approved', 'In repair', 'Testing'].indexOf(r.Status) >= 0));
+  const groups = [['Paid mail-in: ship it back', shipNow], ['Missed drop-off', missed], ['Mail-in approved, check for payment', shipOwed], ['Ready but not paid', ready], ['Estimate waiting 2+ days', est], ['Waiting on parts', parts], ['In the shop 7+ days', slow]].filter(g => g[1].length);
   if (!groups.length) return '<div class="attn" style="border-color:var(--line)"><h3 style="color:var(--mute)">Nothing needs attention ✓</h3></div>';
   return '<div class="attn"><h3>Needs attention</h3>' + groups.map(g => '<div class="day-h"><span>' + esc(g[0]) + '</span><span>' + g[1].length + '</span></div>' + g[1].map(card).join('')).join('') + '</div>';
 }
@@ -601,7 +604,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-22-m1';
+const BUILD = '2026-12-22-s1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
