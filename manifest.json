@@ -2,7 +2,7 @@
   "id": "/techdoc/",
   "name": "Tech Doc LLC",
   "short_name": "Tech Doc",
-  "description": "Book a console repair, track your repair and pay online with Tech Doc LLC in Williston, ND.",
+  "description": "Book a repair for your game console, phone, tablet or computer, track your repair and pay online with Tech Doc LLC in Williston, ND.",
   "start_url": "/techdoc/",
   "scope": "/techdoc/",
   "display": "standalone",
