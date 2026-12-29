@@ -606,7 +606,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-23-t1';
+const BUILD = '2026-12-29-t1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -844,8 +844,22 @@ $('drawBox').addEventListener('click', e => { if (e.target.id === 'drawBox') $('
 /* ===== Expenses (parts, tools, equipment) for tax write-offs ===== */
 let expYear = 0, expData = null, expPic = '';
 const m2 = v => '$' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function loadExp(){
-  gs.run.withSuccessHandler(d => { expData = d; if (view === 'exp') $('view').innerHTML = expHtml(d); })
+/* keep what's typed in the expense forms when the list reloads (saving one review item, scanning, adding) */
+function snapExp(keepForm){
+  const v = id => { const el = $(id); return el ? el.value : null; }, add = document.querySelector('#view details.box');
+  const rv = {}; document.querySelectorAll('#view [data-rv]').forEach(b => { rv[b.dataset.rv] = { what: b.querySelector('[data-rvwhat]').value, cat: b.querySelector('[data-rvcat]').value }; });
+  return { y: window.scrollY, rv, open: add ? add.open : null,
+    f: keepForm && $('exAmt') ? { exAmt: v('exAmt'), exDate: v('exDate'), exCat: v('exCat'), exVen: v('exVen'), exPay: v('exPay'), exWhat: v('exWhat'), exTk: v('exTk') } : null };
+}
+function restoreExp(k){
+  if (k.f) Object.keys(k.f).forEach(id => { const el = $(id); if (el && k.f[id] != null && k.f[id] !== '') el.value = k.f[id]; });
+  if (k.f && expPic && $('exPrev')) $('exPrev').innerHTML = '<img src="' + expPic + '" alt="Receipt" style="max-width:120px;border-radius:8px"> <small style="color:var(--mute)">Receipt attached</small>';
+  const add = document.querySelector('#view details.box'); if (add && k.open != null && (k.f && Object.values(k.f).some(x => x) || k.open)) add.open = true;
+  document.querySelectorAll('#view [data-rv]').forEach(b => { const o = k.rv[b.dataset.rv]; if (!o) return; if (o.what) b.querySelector('[data-rvwhat]').value = o.what; const c = b.querySelector('[data-rvcat]'); if (o.cat && [...c.options].some(x => x.value === o.cat)) c.value = o.cat; });
+  window.scrollTo(0, k.y);
+}
+function loadExp(keepForm = true){
+  gs.run.withSuccessHandler(d => { expData = d; if (view !== 'exp') return; const k = snapExp(keepForm); $('view').innerHTML = expHtml(d); restoreExp(k); })
     .withFailureHandler(e => { if (view === 'exp') $('view').innerHTML = '<div class="empty">' + esc((e && e.message) || 'Could not load expenses.') + '</div>'; }).getExpenses(expYear || undefined);
 }
 function expHtml(d){
@@ -921,7 +935,7 @@ $('view').addEventListener('click', e => {
     const b = e.target, amt = num($('exAmt').value);
     if (!(amt > 0)) { toast('Enter the amount'); $('exAmt').focus(); return; }
     b.disabled = true; b.textContent = 'Saving\u2026';
-    gs.run.withSuccessHandler(() => { expPic = ''; toast('Expense saved'); loadExp(); })
+    gs.run.withSuccessHandler(() => { expPic = ''; toast('Expense saved'); loadExp(false); })
       .withFailureHandler(er => { b.disabled = false; b.textContent = 'Save expense'; toast('Not saved: ' + (er && er.message || 'error')); })
       .addExpense({ amount: amt, date: $('exDate').value, category: $('exCat').value, vendor: $('exVen').value, paidWith: $('exPay').value, what: $('exWhat').value, ticket: $('exTk').value, receipt: expPic });
     return;
@@ -1365,12 +1379,14 @@ $('save').addEventListener('click', () => {
   else setTimeout(() => done(Object.assign({}, cur, ch)), 300);
 });
 
-setInterval(() => { if (!cur && !document.hidden && view !== 'search') load(); }, 120000);
+/* auto-refresh only on the booking views: Expenses, Buy offers and Sales have forms that a refresh would wipe */
+const NOAUTO = ['search', 'exp', 'buy', 'sales'];
+setInterval(() => { if (!cur && !document.hidden && !NOAUTO.includes(view)) load(); }, 120000);
 /* coming back to the app (home-screen app resumed) counts as opening it: refresh and re-check unpaid repairs */
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (hiddenAt && Date.now() - hiddenAt > 60000 && !cur) { askedOnOpen = false; payQueue = []; load(); }
+  if (hiddenAt && Date.now() - hiddenAt > 60000 && !cur && !NOAUTO.includes(view)) { askedOnOpen = false; payQueue = []; load(); }
 });
 load();
 }
