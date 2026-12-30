@@ -134,7 +134,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <button role="tab" data-v="done">Done</button>
 <button role="tab" data-v="more" aria-haspopup="true">More ▾</button>
 </nav>
-<div class="moremenu" id="moreMenu" hidden><button type="button" data-mv="unpaid">Not paid</button><button type="button" data-mv="week">Week</button><button type="button" data-mv="search">Search</button><button type="button" data-mv="sales">Sales</button><button type="button" data-mv="exp">Expenses</button><button type="button" data-mv="buy">Buy offers</button></div>
+<div class="moremenu" id="moreMenu" hidden><button type="button" data-mv="unpaid">Not paid</button><button type="button" data-mv="week">Week</button><button type="button" data-mv="search">Search</button><button type="button" data-mv="cxl">Cancelled</button><button type="button" data-mv="sales">Sales</button><button type="button" data-mv="exp">Expenses</button><button type="button" data-mv="buy">Buy offers</button></div>
 </header>
 
 <style>
@@ -277,6 +277,7 @@ select.in{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xml
 <label class="fl">What's wrong<textarea class="in" id="wiIssue" placeholder="e.g. No video, HDMI port damaged"></textarea></label>
 <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;font-size:15px;line-height:1.35"><input type="checkbox" id="wiAgree" style="width:22px;height:22px;flex:none;margin-top:1px"> Customer agreed to the repair terms (estimate first, diagnostic fee if they decline, 60-day warranty)</label>
 <div class="cacts" style="margin-top:16px"><button type="button" class="nb" id="wiNo">Cancel</button><button type="button" class="cdel" id="wiOk" style="background:#1f9d55">Next: check in</button></div></div></div>
+<div class="cfm" id="riBox" hidden><div class="cbox" role="dialog" aria-modal="true" aria-labelledby="riT" style="max-width:420px"><h3 id="riT">Reinstate ticket</h3><p id="riP"></p><label class="fl" for="riDate">New drop-off date</label><input class="in" id="riDate" type="date"><div id="riTimeWrap"><label class="fl" for="riTime" style="margin-top:10px">New time</label><select class="in" id="riTime"></select></div><p id="riNote" style="font-size:13px;margin:8px 0 0"></p><a id="riText" target="_top" hidden style="display:block;text-align:center;margin-top:12px;padding:12px;border-radius:12px;background:#c62127;color:#fff;font-weight:700;text-decoration:none">Text customer the new time 📱</a><div class="cacts" style="margin-top:14px"><button type="button" class="nb" id="riNo">Cancel</button><button type="button" class="cdel" id="riOk" style="background:#1f9d55">Reinstate</button></div></div></div>
 <div class="cfm" id="cfm" hidden><div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" aria-describedby="cfmP"><h3 id="cfmT">Delete ticket?</h3><p id="cfmP"></p><div class="cacts"><button type="button" class="nb" id="cfmNo">Cancel</button><button type="button" class="cdel" id="cfmYes">Delete</button></div></div></div>
 <style>
 .phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
@@ -462,6 +463,8 @@ function render(){
     });
     if (!h) h = '<div class="empty">' + (mineOnly ? 'Nothing assigned to you right now.' : 'No consoles in the shop right now.') + '</div>';
     h = (canEdit ? '<button type="button" class="nb walk" data-walkin="1">+ Walk-in customer</button>' : '') + shopBar() + h;
+  } else if (view === 'cxl') {
+    h = cxlHtml();
   } else if (view === 'unpaid') {
     h = unpaidHtml();
   } else if (view === 'exp') {
@@ -583,7 +586,7 @@ $('stats').addEventListener('click', e => {
   const b = e.target.closest('[data-sv]'); if (!b) return;
   const t = document.querySelector('.tabs [data-v="' + b.dataset.sv + '"]'); if (t) t.click();
 });
-const MORE = { unpaid: 'Not paid', week: 'Week', search: 'Search', sales: 'Sales', exp: 'Expenses', buy: 'Buy offers' };
+const MORE = { unpaid: 'Not paid', week: 'Week', search: 'Search', cxl: 'Cancelled', sales: 'Sales', exp: 'Expenses', buy: 'Buy offers' };
 function setView(v){
   view = v; $('moreMenu').hidden = true;
   document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.v === v || (x.dataset.v === 'more' && !!MORE[v]))));
@@ -606,7 +609,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-29-t1';
+const BUILD = '2026-12-30-c1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -615,6 +618,72 @@ const kv = (k, v) => v ? `<div class="kv"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></
 const radios = (name, list, val) => `<div class="chips">${list.map(s => `<label><input type="radio" name="${name}" value="${esc(s)}"${s === val ? ' checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>`;
 const field = (label, key, type) => `<label class="fl">${esc(label)}<input class="in" data-k="${esc(key)}" type="${type || 'text'}" value="${esc(cur[key])}"></label>`;
 
+
+/* cancelled & no-show tickets: list them and put them back on the schedule at a new date and time */
+let cxlFilter = 'all', riT = '';
+const OFF_ST = ['Cancelled', 'No-show'];
+function cxlHtml(){
+  const all = rows.filter(r => OFF_ST.includes(r.Status));
+  const list = all.filter(r => cxlFilter === 'all' || r.Status === cxlFilter).sort(byWhen).reverse();
+  const chip = (k, label, n) => `<button class="nb" data-cxf="${k}"${cxlFilter === k ? ' style="background:#c62127;color:#fff;border-color:#c62127"' : ''}>${label} (${n})</button>`;
+  const h = `<div class="nav" style="gap:8px;flex-wrap:wrap">${chip('all', 'All', all.length)}${chip('Cancelled', 'Cancelled', all.filter(r => r.Status === 'Cancelled').length)}${chip('No-show', 'No-shows', all.filter(r => r.Status === 'No-show').length)}</div>`;
+  if (!list.length) return h + '<div class="empty">No ' + (cxlFilter === 'all' ? 'cancelled or no-show' : cxlFilter.toLowerCase()) + ' tickets.</div>';
+  return h + list.map(r => card(r) + (canEdit ? `<button type="button" class="nb" data-reinst="${esc(r.Ticket)}" style="width:100%;margin:-4px 0 14px;min-height:44px;font-weight:700;background:#1f9d55;color:#fff;border-color:#1f9d55">↺ Reinstate ${esc(r.Ticket)} — pick a new time</button>` : '')).join('');
+}
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-cxf]'); if (f) { cxlFilter = f.dataset.cxf; render(); return; }
+  const b = e.target.closest('[data-reinst]'); if (b) openReinstate(b.dataset.reinst);
+});
+function openReinstate(t){
+  const r = rows.find(x => x.Ticket === t); if (!r) return;
+  riT = t;
+  const was = String(r['Drop-off date'] || '').slice(0, 10);
+  $('riP').innerHTML = esc(r.Name) + ' · ' + esc(r.System) + ' · ' + esc(r.Ticket) + '<br><span style="font-size:13px">' + esc(r.Status) + (was ? ' — was ' + esc(fmtDay(was)) + (isShip(r) ? '' : ' at ' + esc(fmtTime(r.Time))) : '') + '</span>';
+  $('riDate').min = today; $('riDate').value = was && was >= today ? was : today;
+  $('riTimeWrap').hidden = isShip(r);
+  $('riTime').innerHTML = ''; $('riTime').dataset.keep = SLOTS.includes(r.Time) ? r.Time : '';
+  $('riText').hidden = true; $('riOk').disabled = false; $('riOk').textContent = 'Reinstate'; $('riNo').textContent = 'Cancel';
+  riDraw(); $('riBox').hidden = false;
+}
+function riDraw(){
+  const r = rows.find(x => x.Ticket === riT); if (!r) return;
+  const d = $('riDate').value, sel = $('riTime'), keep = sel.dataset.keep;
+  const same = rows.filter(x => x.Ticket !== r.Ticket && String(x['Drop-off date'] || '').slice(0, 10) === d && !ACTIVE_OFF.includes(x.Status) && !isShip(x));
+  const taken = {}; same.forEach(x => { taken[x.Time] = x; });
+  const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const past = s => d === today && toMin(s) <= nowMin;
+  sel.innerHTML = SLOTS.map(s => { const x = taken[s], off = !!x || past(s); return '<option value="' + esc(s) + '"' + (off ? ' disabled' : '') + '>' + esc(fmtTime(s)) + (x ? ' — booked: ' + esc(x.Name) : past(s) ? ' — passed' : '') + '</option>'; }).join('');
+  const first = SLOTS.find(s => !taken[s] && !past(s));
+  sel.value = keep && !taken[keep] && !past(keep) ? keep : (first || '');
+  $('riNote').innerHTML = isShip(r) ? '<span style="color:var(--mute)">Mail-in: only the expected arrival date changes.</span>'
+    : !first ? '<b style="color:#c62127">No open times left that day. Pick another date.</b>'
+    : '<span style="color:var(--mute)">' + (same.length ? 'Also booked that day: ' + same.sort(byWhen).map(x => esc(fmtTime(x.Time)) + ' ' + esc(x.Name)).join(', ') : 'Nothing else booked that day.') + '</span>';
+}
+$('riDate').addEventListener('change', riDraw);
+$('riTime').addEventListener('change', () => { $('riTime').dataset.keep = $('riTime').value; });
+$('riNo').addEventListener('click', () => { $('riBox').hidden = true; });
+$('riOk').addEventListener('click', () => {
+  const r = rows.find(x => x.Ticket === riT); if (!r) return;
+  const d = $('riDate').value, tm = isShip(r) ? r.Time : $('riTime').value, b = $('riOk');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < today) { toast('Pick today or a later date'); return; }
+  if (!isShip(r) && !tm) { toast('Pick an open time'); return; }
+  const was = r.Status + ' (was ' + String(r['Drop-off date'] || '').slice(0, 10) + (isShip(r) ? '' : ' ' + r.Time) + ')';
+  const note = (r['Staff notes'] ? r['Staff notes'] + '\n' : '') + today + ': Reinstated from ' + was + ' → ' + d + (isShip(r) ? '' : ' ' + tm);
+  const ch = { Status: 'Booked', 'Drop-off date': d, 'Staff notes': note }; if (!isShip(r)) ch.Time = tm;
+  b.disabled = true; b.textContent = 'Saving…';
+  gs.run.withSuccessHandler(row => {
+    Object.assign(r, row || ch);
+    b.textContent = 'Reinstated ✓'; $('riNo').textContent = 'Close';
+    const tel = digits10(r.Phone);
+    if (tel) {
+      const msg = 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. You are back on the schedule! Your ' + r.System + ' drop-off (' + r.Ticket + ') is ' + fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' }) + (isShip(r) ? '' : ' at ' + fmtTime(tm)) + '. Address: 5623 Carolville Loop, Williston. Reply here if that does not work. Track it: ' + TRACK_URL + encodeURIComponent(r.Ticket);
+      $('riText').href = 'sms:' + tel + '?&body=' + encodeURIComponent(msg); $('riText').hidden = false;
+    }
+    toast(r.Ticket + ' is booked again for ' + fmtDay(d) + (isShip(r) ? '' : ' at ' + fmtTime(tm)));
+    render();
+  }).withFailureHandler(er => { b.disabled = false; b.textContent = 'Reinstate'; toast('Not saved: ' + (er && er.message || 'error')); riDraw(); })
+    .updateBooking(r.Ticket, ch);
+});
 
 /* reschedule: show which times are already booked and text the customer the new time */
 const ACTIVE_OFF = ['Cancelled', 'No-show', 'Picked up', 'Shipped back', 'Estimate declined'];
