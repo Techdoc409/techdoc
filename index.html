@@ -279,6 +279,11 @@ drawSpeeds(); retToggle();
 <input class="in" id="name" autocomplete="name" maxlength="80" required>
 <label class="f" for="phone">Phone</label>
 <input class="in" id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required>
+<div id="vBox" style="margin:-4px 0 14px;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)">
+<p id="vMsg" style="font-size:14px;margin:0 0 10px">We text a 6-digit code to confirm your number.</p>
+<button type="button" class="btn back" id="vSend" style="width:100%">Text me a code</button>
+<div id="vCodeRow" hidden style="margin-top:10px"><label class="f" for="vCode">Code from the text</label><div style="display:flex;gap:8px"><input class="in" id="vCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="flex:1;margin:0"><button type="button" class="btn next" id="vCheck" style="flex:0 0 auto">Verify</button></div></div>
+</div>
 <label class="f" for="email">Email <em>(optional, for a confirmation)</em></label>
 <input class="in" id="email" type="email" autocomplete="email" maxlength="120">
 <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="company">Company</label><input id="company" name="company" tabindex="-1" autocomplete="off"></div>
@@ -629,6 +634,7 @@ function check(){
     if (!$('name').value.trim()) return 'Enter your name.';
     if (!/[A-Za-z\u00C0-\u024F].*[A-Za-z\u00C0-\u024F]/.test($('name').value)) return 'Enter your name.';
     const pp = phoneProblem($('phone').value); if (pp) return pp;
+    if (!vState()) return $('vCodeRow').dataset.on === '1' ? 'Enter the code we texted you, then tap Verify.' : 'Tap "Text me a code" to confirm your phone number.';
     const em = $('email').value.trim();
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return 'Check your email address.';
     if (val('contact') === 'Email' && !em) return 'Add your email, or choose text or call.';
@@ -692,6 +698,32 @@ function phoneProblem(v){
   if (a === '555' || x === '555' || /^(\d)\1{9}$/.test(d) || /^(\d)\1{6}/.test(d.slice(3)) || '0123456789012'.includes(d) || '9876543210987'.includes(d)) return bad;
   return '';
 }
+/* phone verification: customer enters a code we text them */
+let vPhone = '', vToken = '';
+const normPhone = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); return d; };
+function vState(){
+  const ok = vPhone && normPhone($('phone').value) === vPhone;
+  $('vSend').hidden = ok; $('vCodeRow').hidden = ok || $('vCodeRow').dataset.on !== '1';
+  if (ok) { $('vMsg').textContent = 'Phone verified \u2713'; $('vMsg').style.color = '#1f9d55'; $('vMsg').style.fontWeight = '600'; }
+  return ok;
+}
+$('phone').addEventListener('input', () => { if (normPhone($('phone').value) !== vPhone) { vToken = ''; $('vMsg').style.color = ''; $('vMsg').style.fontWeight = ''; $('vMsg').textContent = 'We text a 6-digit code to confirm your number.'; $('vSend').textContent = 'Text me a code'; $('vCodeRow').dataset.on = ''; } vState(); });
+$('vSend').addEventListener('click', () => {
+  const pp = phoneProblem($('phone').value); if (pp) return showErr(pp);
+  showErr(''); const b = $('vSend'); b.disabled = true; b.textContent = 'Sending\u2026';
+  const done = () => { b.disabled = false; };
+  if (!live) { done(); $('vCodeRow').dataset.on = '1'; $('vCodeRow').hidden = false; $('vMsg').textContent = 'Demo: any 6 digits work.'; return; }
+  google.script.run.withSuccessHandler(r => { done(); b.textContent = 'Resend code'; $('vCodeRow').dataset.on = '1'; $('vCodeRow').hidden = false; $('vMsg').textContent = 'We texted a code to the number ending in ' + ((r && r.last4) || normPhone($('phone').value).slice(-4)) + '. It can take a few seconds.'; setTimeout(() => $('vCode').focus(), 50); })
+    .withFailureHandler(e => { done(); b.textContent = 'Text me a code'; showErr(String(e && e.message || e).replace(/^Error:\s*/, '')); }).sendCode($('phone').value);
+});
+$('vCheck').addEventListener('click', () => {
+  const code = $('vCode').value.replace(/\D/g, ''); if (code.length < 4) return showErr('Enter the code we texted you.');
+  showErr(''); const b = $('vCheck'); b.disabled = true; b.textContent = 'Checking\u2026';
+  const ok = r => { b.disabled = false; b.textContent = 'Verify'; vPhone = normPhone($('phone').value); vToken = (r && r.token) || ''; $('vCode').value = ''; vState(); };
+  if (!live) return ok({ token: 'demo' });
+  google.script.run.withSuccessHandler(ok).withFailureHandler(e => { b.disabled = false; b.textContent = 'Verify'; showErr(String(e && e.message || e).replace(/^Error:\s*/, '')); }).checkCode($('phone').value, code);
+});
+$('vCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('vCheck').click(); } });
 $('back').addEventListener('click', () => go(Math.max(1, step - 1)));
 $('f').addEventListener('submit', e => {
   e.preventDefault();
@@ -700,7 +732,7 @@ $('f').addEventListener('submit', e => {
   if ($('company').value) return showErr('Something went wrong. Please call (701) 651-1858 to book.');
   if ((Date.now() - T0) < 20000) return showErr('Please take a moment to check your details, then tap Sign and book again.');
   const form = {
-    hp:$('company').value, fillSecs:Math.round((Date.now() - T0) / 1000),
+    hp:$('company').value, fillSecs:Math.round((Date.now() - T0) / 1000), vtoken:vToken,
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:getModel(), serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
     issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, heardFrom:$('heard').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('agree').checked, signName:$('signName').value,
@@ -715,6 +747,7 @@ $('f').addEventListener('submit', e => {
     btn.disabled = false; btn.textContent = 'Sign and book';
     const msg = (err && err.message || '').replace(/^Error:\s*/, '') || 'Something went wrong. Please try again.';
     if (/taken/.test(msg)) { pick.time = ''; load(); go(3); }
+    if (/verify your phone/i.test(msg)) { vPhone = ''; vToken = ''; $('vCodeRow').dataset.on = ''; $('vSend').textContent = 'Text me a code'; $('vMsg').style.color = ''; $('vMsg').textContent = 'We text a 6-digit code to confirm your number.'; vState(); go(4); }
     showErr(msg);
   };
   if (live) google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitBooking(form);
