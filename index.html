@@ -281,6 +281,7 @@ drawSpeeds(); retToggle();
 <input class="in" id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required>
 <label class="f" for="email">Email <em>(optional, for a confirmation)</em></label>
 <input class="in" id="email" type="email" autocomplete="email" maxlength="120">
+<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="company">Company</label><input id="company" name="company" tabindex="-1" autocomplete="off"></div>
 <label class="f" for="heard">How did you hear about us? <em>(optional)</em></label>
 <select class="in" id="heard">
 <option value="">Choose one</option>
@@ -626,7 +627,8 @@ function check(){
   }
   if (step === 4) {
     if (!$('name').value.trim()) return 'Enter your name.';
-    if ($('phone').value.replace(/\D/g,'').length < 7) return 'Enter a phone number we can reach you at.';
+    if (!/[A-Za-z\u00C0-\u024F].*[A-Za-z\u00C0-\u024F]/.test($('name').value)) return 'Enter your name.';
+    const pp = phoneProblem($('phone').value); if (pp) return pp;
     const em = $('email').value.trim();
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return 'Check your email address.';
     if (val('contact') === 'Email' && !em) return 'Add your email, or choose text or call.';
@@ -678,12 +680,27 @@ function go(n){
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+/* phone sanity check: blocks made-up numbers before booking */
+const T0 = Date.now();
+function phoneProblem(v){
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.length === 11 && d[0] === '1') d = d.slice(1);
+  const bad = 'Enter a real 10-digit mobile number. We text you about your repair.';
+  if (d.length !== 10) return bad;
+  const a = d.slice(0, 3), x = d.slice(3, 6);
+  if (/^[01]/.test(a) || /^[01]/.test(x) || /^\d11$/.test(a) || /^\d11$/.test(x)) return bad;
+  if (a === '555' || x === '555' || /^(\d)\1{9}$/.test(d) || /^(\d)\1{6}/.test(d.slice(3)) || '0123456789012'.includes(d) || '9876543210987'.includes(d)) return bad;
+  return '';
+}
 $('back').addEventListener('click', () => go(Math.max(1, step - 1)));
 $('f').addEventListener('submit', e => {
   e.preventDefault();
   const m = check(); if (m) return showErr(m);
   if (step < STEPS) return go(step + 1);
+  if ($('company').value) return showErr('Something went wrong. Please call (701) 651-1858 to book.');
+  if ((Date.now() - T0) < 20000) return showErr('Please take a moment to check your details, then tap Sign and book again.');
   const form = {
+    hp:$('company').value, fillSecs:Math.round((Date.now() - T0) / 1000),
     name:$('name').value, phone:$('phone').value, email:$('email').value, contact:val('contact'), notify:val('notify'),
     system:val('system'), model:getModel(), serial:$('serial').value, items:all('item'), otherItems:$('otherItems').value,
     issues:all('issue'), details:$('details').value, referredBy:$('referredBy').value, heardFrom:$('heard').value, opened:val('opened'), liquid:val('liquid'), dropped:val('dropped'), agree:$('agree').checked, adult:$('agree').checked, signName:$('signName').value,
