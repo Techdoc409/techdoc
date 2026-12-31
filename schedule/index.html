@@ -368,10 +368,26 @@ const isMissed = r => { if (r.Status !== 'Booked' || isShip(r)) return false; co
 const missMsg = r => { const d = String(r['Drop-off date']).slice(0, 10); return 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC. We missed you for your ' + fmtTime(r.Time) + ' drop-off ' + (d === today ? 'today' : 'on ' + fmtDay(d)) + ' for your ' + r.System + ' repair (' + r.Ticket + '). No problem! Reply here or call (701) 651-1858 to pick a new time, or rebook online: https://techdocnd.com/techdoc/'; };
 const missSent = t => { try { return !!localStorage.getItem('td_miss_' + t); } catch (e) { return false; } };
 const missBtn = r => canEdit && isMissed(r) && digits10(r.Phone) ? '<a class="nx" data-miss="' + esc(r.Ticket) + '" href="sms:' + esc(digits10(r.Phone)) + '?&body=' + esc(encodeURIComponent(missMsg(r))) + '" target="_top" style="text-decoration:none;text-align:center;background:#c62127;color:#fff;border-color:#c62127">' + (missSent(r.Ticket) ? 'Text again \ud83d\udcf1' : 'Missed you \ud83d\udcf1') + '</a>' : '';
+/* appointment reminder: text an upcoming drop-off */
+const remNoted = r => /Reminder texted/i.test(r['Staff notes'] || '');
+const remSent = r => { try { return remNoted(r) || !!localStorage.getItem('td_rem_' + r.Ticket); } catch (e) { return remNoted(r); } };
+const canRemind = r => r.Status === 'Booked' && !isShip(r) && !isMissed(r) && /^\d{4}-\d{2}-\d{2}$/.test(String(r['Drop-off date'] || '').slice(0, 10)) && String(r['Drop-off date']).slice(0, 10) >= today && !!digits10(r.Phone);
+const remMsg = r => { const d = String(r['Drop-off date']).slice(0, 10); const when = d === today ? 'today' : d === addDays(today, 1) ? 'tomorrow, ' + fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' }) : fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' }); return 'Hi ' + String(r.Name).split(' ')[0] + ', this is Tech Doc LLC with a reminder: your ' + r.System + ' drop-off (' + r.Ticket + ') is ' + when + ' at ' + fmtTime(r.Time) + '. Address: 5623 Carolville Loop, Williston. Need a different time? Reply here or call (701) 651-1858. Track it: ' + TRACK_URL + encodeURIComponent(r.Ticket); };
+const remBtn = r => canEdit && canRemind(r) ? '<a class="nx" data-rem="' + esc(r.Ticket) + '" href="sms:' + esc(digits10(r.Phone)) + '?&body=' + esc(encodeURIComponent(remMsg(r))) + '" target="_top" style="text-decoration:none;text-align:center' + (remSent(r) ? '' : ';background:#2563eb;color:#fff;border-color:#2563eb') + '">' + (remSent(r) ? 'Reminded ✓ · text again' : 'Send reminder \ud83d\udd14') + '</a>' : '';
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-rem]'); if (!a) return;
+  const t = a.dataset.rem, r = rows.find(x => x.Ticket === t); if (!r) return;
+  try { localStorage.setItem('td_rem_' + t, today); } catch (er) {}
+  if (!remNoted(r)) {
+    const notes = (r['Staff notes'] ? r['Staff notes'] + '\n' : '') + today + ': Reminder texted for ' + fmtDay(String(r['Drop-off date']).slice(0, 10)) + ' ' + fmtTime(r.Time);
+    gs.run.withSuccessHandler(row => { Object.assign(r, row || { 'Staff notes': notes }); }).withFailureHandler(() => {}).updateBooking(t, { 'Staff notes': notes });
+  }
+  setTimeout(() => { if (typeof render === 'function') render(); }, 1500);
+});
 document.addEventListener('click', e => { const a = e.target.closest('[data-miss]'); if (!a) return; try { localStorage.setItem('td_miss_' + a.dataset.miss, '1'); } catch (er) {} setTimeout(() => { if (typeof render === 'function') render(); }, 1500); });
 function card(r){
   const closed = CLOSED.includes(r.Status);
-  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}${r['Assigned to'] ? ' <span class="pill">\ud83d\udd27 ' + esc(r['Assigned to']) + '</span>' : ''}</div></button>${canEdit && nextStatus(r) ? `<button type="button" class="nx" data-nx="${esc(r.Ticket)}">${esc(nxLabel(nextStatus(r)))} →</button>` : ''}${missBtn(r)}</div>`;
+  return (canEdit ? `<div class="sw"><button type="button" class="del" data-del="${esc(r.Ticket)}" tabindex="-1">Delete</button>` : '<div>') + `<button class="card${closed ? ' dim' : ''}" data-t="${esc(r.Ticket)}"><div class="t">${esc(fmtTime(r.Time))}${view !== 'day' ? `<small>${esc(fmtDay(r['Drop-off date']))}</small>` : ''}</div><div><div class="n">${esc(r.Name)}<small>${esc(r.Ticket)}</small></div><div class="d">${esc(r.System)}${r['Model / color'] ? ' · ' + esc(r['Model / color']) : ''} — ${esc(r['Reported issues'])}</div><span class="pill ${cls(r.Status)}">${esc(r.Status)}</span>${isShip(r) ? ' <span class="pill done">Ship in</span>' : ''}${num(r['Customer photos']) > 0 ? ' <span class="pill done">\ud83d\udcf7 ' + num(r['Customer photos']) + '</span>' : ''}${isPaid(r) ? ' <span class="pill done">Paid</span>' : ''}${r['Assigned to'] ? ' <span class="pill">\ud83d\udd27 ' + esc(r['Assigned to']) + '</span>' : ''}</div></button>${canEdit && nextStatus(r) ? `<button type="button" class="nx" data-nx="${esc(r.Ticket)}">${esc(nxLabel(nextStatus(r)))} →</button>` : ''}${missBtn(r)}${remBtn(r)}</div>`;
 }
 /* needs attention, walk-ins, my repairs */
 let mineOnly = false;
@@ -387,7 +403,7 @@ function attention(){
   const noAlert = r => /\[no ship alert\]/i.test(r['Staff notes'] || '');
   const shipNow = rows.filter(r => isShip(r) && !noAlert(r) && shipOff.indexOf(r.Status) < 0 && (isWaived(r) || (num(r['Quoted to customer $']) > 0 && isPaid(r))));
   const shipOwed = rows.filter(r => isShip(r) && !noAlert(r) && shipOff.indexOf(r.Status) < 0 && !isPaid(r) && num(r['Quoted to customer $']) > 0 && (/^Approved/.test(r['Estimate response'] || '') || ['Approved', 'In repair', 'Testing'].indexOf(r.Status) >= 0));
-  const groups = [['Paid mail-in: ship it back', shipNow], ['Missed drop-off', missed], ['Mail-in approved, check for payment', shipOwed], ['Ready but not paid', ready], ['Estimate waiting 2+ days', est], ['Waiting on parts', parts], ['In the shop 7+ days', slow]].filter(g => g[1].length);
+  const groups = [['Paid mail-in: ship it back', shipNow], ['Missed drop-off', missed], ['Remind tomorrow\'s drop-offs', rows.filter(r => canRemind(r) && String(r['Drop-off date']).slice(0, 10) === addDays(today, 1) && !remSent(r))], ['Mail-in approved, check for payment', shipOwed], ['Ready but not paid', ready], ['Estimate waiting 2+ days', est], ['Waiting on parts', parts], ['In the shop 7+ days', slow]].filter(g => g[1].length);
   if (!groups.length) return '<div class="attn" style="border-color:var(--line)"><h3 style="color:var(--mute)">Nothing needs attention ✓</h3></div>';
   return '<div class="attn"><h3>Needs attention</h3>' + groups.map(g => '<div class="day-h"><span>' + esc(g[0]) + '</span><span>' + g[1].length + '</span></div>' + g[1].map(card).join('')).join('') + '</div>';
 }
@@ -609,7 +625,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-30-c2';
+const BUILD = '2026-12-31-r1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
