@@ -625,7 +625,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2026-12-31-r2';
+const BUILD = '2027-01-01-p1';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -744,8 +744,9 @@ function rsInit(r, tel){
 function tidyTicket(r, tel){
   const pb = $('pb'), by = {};
   [...pb.children].filter(b => b.classList.contains('box')).forEach(b => { const h = b.querySelector(':scope > h3'); if (h) by[h.textContent.trim()] = b; });
-  const order = ['Status', 'Reschedule drop-off', 'Estimate', 'Photos', 'Payment', 'Return shipping', 'Console', 'Customer', 'At check-in'];
+  const order = ['Status', 'Reschedule drop-off', 'Estimate', 'Parts receipts', 'Photos', 'Payment', 'Return shipping', 'Console', 'Customer', 'At check-in'];
   const openSet = new Set(['Status', 'Estimate', 'Photos']);
+  if (!CLOSED.includes(r.Status)) openSet.add('Parts receipts');
   if (r.Status === 'Booked') openSet.add('Reschedule drop-off');
   if (['Repair complete (pre-shipment)', 'Ready for pickup'].concat(DONE).includes(r.Status)) openSet.add('Payment');
   if (isShip(r) && r.Status === 'Repair complete (pre-shipment)') openSet.add('Return shipping');
@@ -791,6 +792,7 @@ ${(() => { const o = rows.filter(x => x.Ticket !== r.Ticket && digits10(x.Phone)
 <label class="fl">What the repair includes (customer sees this)<textarea class="in" data-k="Estimate notes" placeholder="e.g. Replace HDMI port, clean and repaste. Parts and labor.">${esc(r['Estimate notes'])}</textarea></label>
 <div class="acts"><button type="button" class="nb" id="sendEst">Send estimate for approval</button></div>
 <p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Enter labor and parts (8% tax is added to parts automatically, and to shipping when there are parts), or just a total in Quoted to customer $ below. This saves the ticket as Waiting on approval and opens a text with their approve link.</p></div>
+${prBoxHtml(r)}
 ${isShip(r) ? `<div class="box"><h3>Return shipping</h3>${kv('Ship to', r['Return address'] || 'No address given')}
 <label class="fl">Carrier</label>${radios('rc', ['USPS','UPS','FedEx','Other'], r['Return carrier'])}
 ${field('Tracking #', 'Return tracking')}
@@ -813,6 +815,7 @@ ${canEdit ? `<button type="button" class="nb" id="delT" style="width:100%;color:
   document.querySelector('.save').style.display = canEdit ? '' : 'none';
   $('sheet').classList.add('open');
   loadPhotos(r.Ticket);
+  loadParts(r.Ticket);
   showCalc();
   $('pb').parentElement.scrollTop = 0;
   $('close').focus();
@@ -1050,6 +1053,97 @@ $('cfm').addEventListener('click', e => { if (e.target.id === 'cfm') { $('cfm').
 /* photos */
 let photos = [];
 const phLabel = p => p.who === 'Shop' ? 'Tech supplied' : 'Customer supplied';
+/* ===== Parts receipts on a ticket: attach receipts, decide what the customer pays for, tiered markup ===== */
+/* Markup on what you paid (incl. shipping/tax): 100% under $25, 50% to $100, 35% to $250, 25% above.
+   Each tier never charges less than the top of the tier below, so the price only goes up as cost goes up. */
+const MARKUP = [[25, 2], [100, 1.5], [250, 1.35], [Infinity, 1.25]];
+function markupPrice(c){
+  c = Math.round(num(c) * 100) / 100; if (!(c > 0)) return 0;
+  let floor = 0, lo = 0;
+  for (const [cap, m] of MARKUP) { if (c < cap || cap === Infinity) return Math.round(Math.max(c * m, floor)); floor = cap * m; lo = cap; }
+  return Math.round(c * 1.25);
+}
+const prCat = r => { const s = String(r.System || '') + ' ' + String(r['Model / color'] || '');
+  return /controller|joy-?con|dualsense|dualshock/i.test(s) ? 'Controller repair parts' : /iphone|galaxy|pixel|phone/i.test(s) ? 'Phone repair parts'
+    : /ipad|tablet/i.test(s) ? 'Tablet repair parts' : /computer|laptop|pc\b|mac|desktop|chromebook/i.test(s) ? 'Computer repair parts'
+    : /playstation|ps\d|xbox|switch|nintendo|console|oculus|quest|steam deck/i.test(s) ? 'Console repair parts' : 'Other repair parts'; };
+let prPic = '', prRows = [];
+function prBoxHtml(r){
+  return '<div class="box"><h3>Parts receipts</h3><div id="prList"><p class="msg" style="padding:4px 0;text-align:left">Loading receipts\u2026</p></div>'
+    + (canEdit ? '<details id="prAdd" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">\u2795 Attach a parts receipt</summary>'
+      + '<div class="g2"><label class="fl">What you paid $<input class="in" id="prAmt" inputmode="decimal" placeholder="incl. shipping + tax"></label><label class="fl">Store<input class="in" id="prVen" placeholder="e.g. Amazon, iFixit"></label></div>'
+      + '<label class="fl">What you bought<input class="in" id="prWhat" placeholder="e.g. HDMI port"></label>'
+      + '<label class="fl">Charge this customer?<select class="in" id="prCh"><option value="all">Yes, all of it</option><option value="part">Only part of it (e.g. receipt has other customers\u2019 parts)</option><option value="0">No (shop supply / not for this repair)</option></select></label>'
+      + '<label class="fl" id="prPartL" hidden>Amount for this customer $ (what you paid)<input class="in" id="prPart" inputmode="decimal"></label>'
+      + '<div id="prPrev" style="margin:8px 0 0"></div>'
+      + '<div class="acts"><label class="nb" style="cursor:pointer">\ud83d\udcf7 Receipt photo<input type="file" id="prPic" accept="image/*" hidden></label><button type="button" class="nb" id="prSave" style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Attach receipt</button></div>'
+      + '<p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Also saved to Expenses for taxes. Shop supplies are expensed but not charged.</p></details>' : '')
+    + '</div>';
+}
+function loadParts(t){
+  const box = () => cur && cur.Ticket === t ? $('prList') : null;
+  gs.run.withSuccessHandler(list => { prRows = list || []; if (box()) box().innerHTML = prListHtml(prRows); })
+    .withFailureHandler(e => { const b = box(); if (!b) return; const m = (e && e.message) || '';
+      if (/owner/i.test(m)) { const d = b.closest('details.box, .box'); if (d) d.remove(); } else b.innerHTML = '<p class="msg" style="padding:4px 0;text-align:left">Couldn\u2019t load receipts: ' + esc(m || 'error') + '</p>'; }).ticketParts(t);
+}
+function prListHtml(list){
+  if (!list.length) return '<p class="sub" style="margin:2px 0">No receipts attached yet.</p>';
+  const open = list.filter(x => x.share === ''), billed = list.filter(x => x.share !== '' && num(x.share) > 0);
+  const cost = billed.reduce((a, x) => a + num(x.share), 0), price = billed.reduce((a, x) => a + markupPrice(x.share), 0);
+  let h = list.map(x => {
+    const v = x.share === '' ? '' : num(x.share) === 0 ? '0' : Math.abs(num(x.share) - x.amount) < 0.005 ? 'all' : 'part';
+    return '<div class="prrow" style="border-top:1px solid var(--line,#ddd);padding:8px 0' + (v === '' ? ';background:#fff7e0' : '') + '">'
+      + '<div style="display:flex;gap:8px;justify-content:space-between"><span><b>$' + x.amount.toFixed(2) + '</b> \u00b7 ' + esc(x.vendor || 'Receipt') + (x.what ? ' \u00b7 ' + esc(x.what) : '') + '<br><small style="color:var(--mute)">' + esc(x.date) + (x.receipt ? ' \u00b7 <a href="' + esc(x.receipt) + '" target="_blank" rel="noopener">View receipt</a>' : ' \u00b7 no photo') + '</small></span>'
+      + (v && v !== '0' ? '<span style="white-space:nowrap;text-align:right">$' + markupPrice(x.share).toFixed(2) + '<br><small style="color:var(--mute)">to customer</small></span>' : '') + '</div>'
+      + (canEdit ? '<div class="g2" style="margin-top:4px"><select class="in" data-prs="' + esc(x.id) + '">' + [['', '\u2753 Charge this customer?'], ['all', 'Yes, all of it'], ['part', 'Only part of it'], ['0', 'No / shop supply']].map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>'
+        + '<input class="in" data-prp="' + esc(x.id) + '" inputmode="decimal" placeholder="$ for this customer" value="' + (v === 'part' ? num(x.share).toFixed(2) : '') + '"' + (v === 'part' ? '' : ' hidden') + '></div>' : '')
+      + '</div>';
+  }).join('');
+  h += '<div style="border-top:2px solid var(--line,#ddd);padding-top:8px;margin-top:2px">'
+    + (open.length ? '<p style="margin:0 0 6px;color:#b45309"><b>' + open.length + ' receipt' + (open.length === 1 ? '' : 's') + ' need' + (open.length === 1 ? 's' : '') + ' an answer:</b> should the customer pay for ' + (open.length === 1 ? 'it' : 'them') + '?</p>' : '')
+    + (billed.length ? '<p style="margin:0">Parts cost $' + cost.toFixed(2) + ' \u2192 <b>$' + price.toFixed(2) + ' with markup</b></p>'
+      + (canEdit ? '<div class="acts"><button type="button" class="nb" id="prUse" data-price="' + price.toFixed(2) + '">Use $' + price.toFixed(2) + ' as Parts $</button></div>' : '') : '<p class="sub" style="margin:0">Nothing marked to charge yet.</p>')
+    + '<p class="fine" style="font-size:12px;color:var(--mute);margin:6px 0 0">Markup: 100% under $25 \u00b7 50% to $100 \u00b7 35% to $250 \u00b7 25% over.</p></div>';
+  return h;
+}
+function prSet(id, share){
+  const t = cur && cur.Ticket; if (!t) return;
+  gs.run.withSuccessHandler(() => { toast('Saved'); expData = null; loadParts(t); }).withFailureHandler(e => toast((e && e.message) || 'Could not save')).setPartShare(id, share);
+}
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.prs) {
+    const id = el.dataset.prs, x = prRows.find(y => y.id === id), inp = document.querySelector('[data-prp="' + id + '"]');
+    if (el.value === 'part') { if (inp) { inp.hidden = false; inp.focus(); } return; }
+    if (inp) inp.hidden = true;
+    prSet(id, el.value === 'all' ? (x ? x.amount : '') : el.value === '0' ? 0 : '');
+  } else if (el.dataset && el.dataset.prp) {
+    if (!(num(el.value) > 0)) return toast('Enter the amount for this customer');
+    prSet(el.dataset.prp, num(el.value));
+  } else if (el.id === 'prCh') { $('prPartL').hidden = el.value !== 'part'; }
+  else if (el.id === 'prPic' && el.files[0]) {
+    shrink(el.files[0]).then(u => { prPic = u; $('prPrev').innerHTML = '<img src="' + u + '" alt="Receipt" style="max-width:120px;border-radius:8px"> <small style="color:var(--mute)">Receipt attached</small>'; }).catch(er => toast(er.message));
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#prSave, #prUse'); if (!b || !cur) return;
+  if (b.id === 'prUse') {
+    const P = document.querySelector('#pb [data-k="Parts $"]'); if (!P) return;
+    P.value = b.dataset.price; P.dispatchEvent(new Event('input', { bubbles: true }));
+    toast('Parts $ set to $' + b.dataset.price + ' \u2014 tap Save'); P.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
+  }
+  const amt = num($('prAmt').value), ch = $('prCh').value, t = cur.Ticket, r = cur;
+  if (!(amt > 0)) { toast('Enter what you paid'); $('prAmt').focus(); return; }
+  if (!prPic && !confirmNoPic()) return;
+  let share = ch === 'all' ? amt : ch === '0' ? 0 : num($('prPart').value);
+  if (ch === 'part' && !(share > 0 && share <= amt)) { toast('Enter the part for this customer (up to $' + amt.toFixed(2) + ')'); $('prPart').focus(); return; }
+  b.disabled = true; b.textContent = 'Saving\u2026';
+  gs.run.withSuccessHandler(() => { prPic = ''; expData = null; toast('Receipt attached'); if (cur && cur.Ticket === t) { ['prAmt','prVen','prWhat','prPart'].forEach(i => { if ($(i)) $(i).value = ''; }); $('prPrev').innerHTML = ''; $('prAdd').open = false; b.disabled = false; b.textContent = 'Attach receipt'; loadParts(t); } })
+    .withFailureHandler(er => { b.disabled = false; b.textContent = 'Attach receipt'; toast((er && er.message) || 'Could not save'); })
+    .addExpense({ amount: amt, date: today, category: ch === '0' ? 'Shop supplies (solder, paste, liquid metal, cleaning)' : prCat(r), vendor: $('prVen').value, paidWith: 'Card', what: $('prWhat').value, ticket: t, receipt: prPic, share: share });
+});
+let prNoPicOk = 0;
+function confirmNoPic(){ if (Date.now() - prNoPicOk < 8000) return true; prNoPicOk = Date.now(); toast('No receipt photo \u2014 tap Attach again to save without one'); return false; }
 function loadPhotos(t){
   const g = () => $('phg');
   gs.run.withSuccessHandler(list => {
