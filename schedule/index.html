@@ -625,7 +625,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2027-01-01-p1';
+const BUILD = '2027-01-01-p2';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -1092,7 +1092,7 @@ function prListHtml(list){
   const cost = billed.reduce((a, x) => a + num(x.share), 0), price = billed.reduce((a, x) => a + markupPrice(x.share), 0);
   let h = list.map(x => {
     const v = x.share === '' ? '' : num(x.share) === 0 ? '0' : Math.abs(num(x.share) - x.amount) < 0.005 ? 'all' : 'part';
-    return '<div class="prrow" style="border-top:1px solid var(--line,#ddd);padding:8px 0' + (v === '' ? ';background:#fff7e0' : '') + '">'
+    return '<div class="prrow" style="border-top:1px solid var(--line,#ddd);padding:8px 0' + (v === '' ? ';background:rgba(245,158,11,.14);border-left:3px solid #f59e0b;padding-left:8px' : '') + '">'
       + '<div style="display:flex;gap:8px;justify-content:space-between"><span><b>$' + x.amount.toFixed(2) + '</b> \u00b7 ' + esc(x.vendor || 'Receipt') + (x.what ? ' \u00b7 ' + esc(x.what) : '') + '<br><small style="color:var(--mute)">' + esc(x.date) + (x.receipt ? ' \u00b7 <a href="' + esc(x.receipt) + '" target="_blank" rel="noopener">View receipt</a>' : ' \u00b7 no photo') + '</small></span>'
       + (v && v !== '0' ? '<span style="white-space:nowrap;text-align:right">$' + markupPrice(x.share).toFixed(2) + '<br><small style="color:var(--mute)">to customer</small></span>' : '') + '</div>'
       + (canEdit ? '<div class="g2" style="margin-top:4px"><select class="in" data-prs="' + esc(x.id) + '">' + [['', '\u2753 Charge this customer?'], ['all', 'Yes, all of it'], ['part', 'Only part of it'], ['0', 'No / shop supply']].map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>'
