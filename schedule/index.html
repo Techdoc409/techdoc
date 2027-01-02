@@ -625,7 +625,7 @@ $('view').addEventListener('click', e => {
 $('view').addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value; render(); } });
 $('refresh').addEventListener('click', () => { checkUpdate(); load(); });
 /* app update check: reloads the page when a newer version is published */
-const BUILD = '2027-01-01-p2';
+const BUILD = '2027-01-01-p3';
 function checkUpdate(){ fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(h => { const m = /const BUILD = '([^']+)'/.exec(h); if (m && m[1] !== BUILD) location.replace('./?r=' + Date.now()); }).catch(() => {}); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 setTimeout(checkUpdate, 1500);
@@ -970,7 +970,7 @@ function expHtml(d){
   h += '<div class="day-h"><span>Expenses</span><span>' + d.list.length + '</span></div>';
   h += d.list.length ? d.list.map(x => '<div class="box exrow"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(x.what || x.category) + '</b><b>' + m2(x.amount) + '</b></div>'
       + '<div class="fine" style="font-size:13px;color:var(--mute)">' + esc(fmtDay(x.date)) + ' · ' + esc(x.category) + (x.vendor ? ' · ' + esc(x.vendor) : '') + (x.ticket ? ' · ' + esc(x.ticket) : '') + '</div>'
-      + '<div class="acts" style="margin-top:6px">' + (x.receipt ? '<a href="' + esc(x.receipt) + '" target="_blank" rel="noopener">Receipt</a>' : '') + (x.auto ? '<span class="fine" style="font-size:12px;color:var(--mute)">From Buy offers</span>' : '<button type="button" class="nb" data-exdel="' + esc(x.id) + '">Delete</button>') + '</div></div>').join('')
+      + '<div class="acts" style="margin-top:6px">' + prLinks(x.receipt).map((u, i, L) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">Receipt' + (L.length > 1 ? ' ' + (i + 1) : '') + '</a>').join(' ') + (x.auto ? '<span class="fine" style="font-size:12px;color:var(--mute)">From Buy offers</span>' : '<button type="button" class="nb" data-exdel="' + esc(x.id) + '">Delete</button>') + '</div></div>').join('')
     : '<div class="empty">No expenses for ' + d.year + ' yet.</div>';
   return h;
 }
@@ -1067,49 +1067,86 @@ const prCat = r => { const s = String(r.System || '') + ' ' + String(r['Model / 
   return /controller|joy-?con|dualsense|dualshock/i.test(s) ? 'Controller repair parts' : /iphone|galaxy|pixel|phone/i.test(s) ? 'Phone repair parts'
     : /ipad|tablet/i.test(s) ? 'Tablet repair parts' : /computer|laptop|pc\b|mac|desktop|chromebook/i.test(s) ? 'Computer repair parts'
     : /playstation|ps\d|xbox|switch|nintendo|console|oculus|quest|steam deck/i.test(s) ? 'Console repair parts' : 'Other repair parts'; };
-let prPic = '', prRows = [];
+let prPics = [], prRows = [];
+const prLinks = v => String(v || '').split(/\s+/).filter(u => /^https?:/.test(u));
+const prLineHtml = () => '<div class="prl" style="display:grid;grid-template-columns:1fr 92px;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,#444)">'
+  + '<input class="in" data-pl="what" placeholder="Part (e.g. HDMI port)"><input class="in" data-pl="amt" inputmode="decimal" placeholder="$ cost">'
+  + '<select class="in" data-pl="ch" style="grid-column:1/-1"><option value="yes">Charge customer (markup added)</option><option value="no">Don\u2019t charge (shop supply / not this repair)</option></select></div>';
 function prBoxHtml(r){
   return '<div class="box"><h3>Parts receipts</h3><div id="prList"><p class="msg" style="padding:4px 0;text-align:left">Loading receipts\u2026</p></div>'
-    + (canEdit ? '<details id="prAdd" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">\u2795 Attach a parts receipt</summary>'
-      + '<div class="g2"><label class="fl">What you paid $<input class="in" id="prAmt" inputmode="decimal" placeholder="incl. shipping + tax"></label><label class="fl">Store<input class="in" id="prVen" placeholder="e.g. Amazon, iFixit"></label></div>'
-      + '<label class="fl">What you bought<input class="in" id="prWhat" placeholder="e.g. HDMI port"></label>'
-      + '<label class="fl">Charge this customer?<select class="in" id="prCh"><option value="all">Yes, all of it</option><option value="part">Only part of it (e.g. receipt has other customers\u2019 parts)</option><option value="0">No (shop supply / not for this repair)</option></select></label>'
-      + '<label class="fl" id="prPartL" hidden>Amount for this customer $ (what you paid)<input class="in" id="prPart" inputmode="decimal"></label>'
-      + '<div id="prPrev" style="margin:8px 0 0"></div>'
-      + '<div class="acts"><label class="nb" style="cursor:pointer">\ud83d\udcf7 Receipt photo<input type="file" id="prPic" accept="image/*" hidden></label><button type="button" class="nb" id="prSave" style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Attach receipt</button></div>'
-      + '<p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Also saved to Expenses for taxes. Shop supplies are expensed but not charged.</p></details>' : '')
+    + (canEdit ? '<details id="prAdd" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">\u2795 Add a parts receipt</summary>'
+      + '<div class="g2"><label class="fl">Store<input class="in" id="prVen" placeholder="e.g. Amazon, iFixit"></label><label class="fl">Date<input class="in" id="prDate" type="date" value="' + today + '"></label></div>'
+      + '<label class="fl" style="margin-bottom:0">Parts on this receipt <small style="color:var(--mute)">(cost incl. its share of shipping/tax)</small></label><div id="prLines">' + prLineHtml() + '</div>'
+      + '<div class="acts"><button type="button" class="nb" id="prMore">\u2795 Add another line</button></div>'
+      + '<p id="prSum" style="font-size:14px;margin:4px 0 0"></p>'
+      + '<div id="prPrev" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0"></div>'
+      + '<div class="acts"><label class="nb" style="cursor:pointer">\ud83d\udcf7 Add receipt photos<input type="file" id="prPic" accept="image/*" multiple hidden></label><button type="button" class="nb" id="prSave" style="background:#c62127;color:#fff;border-color:#c62127;font-weight:700">Save receipt</button></div>'
+      + '<p class="fine" style="font-size:13px;color:var(--mute);margin:8px 0 0">Each line is saved to Expenses for taxes. Charged parts get your markup and update Parts $ automatically.</p></details>' : '')
     + '</div>';
 }
 function loadParts(t){
   const box = () => cur && cur.Ticket === t ? $('prList') : null;
-  gs.run.withSuccessHandler(list => { prRows = list || []; if (box()) box().innerHTML = prListHtml(prRows); })
+  gs.run.withSuccessHandler(list => { prRows = list || []; if (!box()) return; box().innerHTML = prListHtml(prRows); prAuto(); })
     .withFailureHandler(e => { const b = box(); if (!b) return; const m = (e && e.message) || '';
       if (/owner/i.test(m)) { const d = b.closest('details.box, .box'); if (d) d.remove(); } else b.innerHTML = '<p class="msg" style="padding:4px 0;text-align:left">Couldn\u2019t load receipts: ' + esc(m || 'error') + '</p>'; }).ticketParts(t);
 }
+const prTotals = list => { const billed = list.filter(x => x.share !== '' && num(x.share) > 0);
+  return { open: list.filter(x => x.share === ''), billed, cost: billed.reduce((a, x) => a + num(x.share), 0), price: billed.reduce((a, x) => a + markupPrice(x.share), 0) }; };
+/* estimate already sent, answered or paid: don't change the price behind the customer's back */
+const prLocked = r => !!(r['Estimate sent on'] || r['Estimate response'] || isPaid(r) || num(r['Paid $']) > 0);
 function prListHtml(list){
   if (!list.length) return '<p class="sub" style="margin:2px 0">No receipts attached yet.</p>';
-  const open = list.filter(x => x.share === ''), billed = list.filter(x => x.share !== '' && num(x.share) > 0);
-  const cost = billed.reduce((a, x) => a + num(x.share), 0), price = billed.reduce((a, x) => a + markupPrice(x.share), 0);
+  const T = prTotals(list);
   let h = list.map(x => {
     const v = x.share === '' ? '' : num(x.share) === 0 ? '0' : Math.abs(num(x.share) - x.amount) < 0.005 ? 'all' : 'part';
+    const L = prLinks(x.receipt);
     return '<div class="prrow" style="border-top:1px solid var(--line,#ddd);padding:8px 0' + (v === '' ? ';background:rgba(245,158,11,.14);border-left:3px solid #f59e0b;padding-left:8px' : '') + '">'
-      + '<div style="display:flex;gap:8px;justify-content:space-between"><span><b>$' + x.amount.toFixed(2) + '</b> \u00b7 ' + esc(x.vendor || 'Receipt') + (x.what ? ' \u00b7 ' + esc(x.what) : '') + '<br><small style="color:var(--mute)">' + esc(x.date) + (x.receipt ? ' \u00b7 <a href="' + esc(x.receipt) + '" target="_blank" rel="noopener">View receipt</a>' : ' \u00b7 no photo') + '</small></span>'
-      + (v && v !== '0' ? '<span style="white-space:nowrap;text-align:right">$' + markupPrice(x.share).toFixed(2) + '<br><small style="color:var(--mute)">to customer</small></span>' : '') + '</div>'
+      + '<div style="display:flex;gap:8px;justify-content:space-between"><span><b>$' + x.amount.toFixed(2) + '</b> \u00b7 ' + esc(x.what || 'Part') + (x.vendor ? ' \u00b7 ' + esc(x.vendor) : '') + '<br><small style="color:var(--mute)">' + esc(x.date)
+      + (L.length ? ' \u00b7 ' + L.map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + (L.length > 1 ? 'Photo ' + (i + 1) : 'View receipt') + '</a>').join(' \u00b7 ') : ' \u00b7 no photo') + '</small></span>'
+      + (v && v !== '0' ? '<span style="white-space:nowrap;text-align:right">$' + markupPrice(x.share).toFixed(2) + '<br><small style="color:var(--mute)">to customer</small></span>' : v === '0' ? '<span style="white-space:nowrap;color:var(--mute)">not charged</span>' : '') + '</div>'
       + (canEdit ? '<div class="g2" style="margin-top:4px"><select class="in" data-prs="' + esc(x.id) + '">' + [['', '\u2753 Charge this customer?'], ['all', 'Yes, all of it'], ['part', 'Only part of it'], ['0', 'No / shop supply']].map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>'
         + '<input class="in" data-prp="' + esc(x.id) + '" inputmode="decimal" placeholder="$ for this customer" value="' + (v === 'part' ? num(x.share).toFixed(2) : '') + '"' + (v === 'part' ? '' : ' hidden') + '></div>' : '')
       + '</div>';
   }).join('');
   h += '<div style="border-top:2px solid var(--line,#ddd);padding-top:8px;margin-top:2px">'
-    + (open.length ? '<p style="margin:0 0 6px;color:#b45309"><b>' + open.length + ' receipt' + (open.length === 1 ? '' : 's') + ' need' + (open.length === 1 ? 's' : '') + ' an answer:</b> should the customer pay for ' + (open.length === 1 ? 'it' : 'them') + '?</p>' : '')
-    + (billed.length ? '<p style="margin:0">Parts cost $' + cost.toFixed(2) + ' \u2192 <b>$' + price.toFixed(2) + ' with markup</b></p>'
-      + (canEdit ? '<div class="acts"><button type="button" class="nb" id="prUse" data-price="' + price.toFixed(2) + '">Use $' + price.toFixed(2) + ' as Parts $</button></div>' : '') : '<p class="sub" style="margin:0">Nothing marked to charge yet.</p>')
+    + (T.open.length ? '<p style="margin:0 0 6px;color:#f59e0b"><b>' + T.open.length + ' line' + (T.open.length === 1 ? '' : 's') + ' need' + (T.open.length === 1 ? 's' : '') + ' an answer:</b> should the customer pay for ' + (T.open.length === 1 ? 'it' : 'them') + '?</p>' : '')
+    + (T.billed.length ? '<p style="margin:0">Parts cost $' + T.cost.toFixed(2) + ' \u2192 <b>$' + T.price.toFixed(2) + ' with markup</b></p><p id="prAutoMsg" class="fine" style="font-size:13px;margin:4px 0 0"></p>' : '<p class="sub" style="margin:0">Nothing marked to charge yet.</p>')
     + '<p class="fine" style="font-size:12px;color:var(--mute);margin:6px 0 0">Markup: 100% under $25 \u00b7 50% to $100 \u00b7 35% to $250 \u00b7 25% over.</p></div>';
   return h;
+}
+/* put the marked-up parts total into Parts $ (and the quote) and save it, unless the estimate already went out */
+function prAuto(){
+  const r = cur, m = $('prAutoMsg'); if (!r || !canEdit) return;
+  const T = prTotals(prRows); if (!T.billed.length) return;
+  const P = document.querySelector('#pb [data-k="Parts $"]'); if (!P) return;
+  const want = T.price.toFixed(2), have = num(r['Parts $']);
+  if (Math.abs(have - T.price) < 0.005) { if (m) m.textContent = '\u2713 Parts $ is set to $' + want + '.'; return; }
+  if (prLocked(r)) {
+    if (m) m.innerHTML = '<span style="color:#f59e0b">Estimate already sent with Parts $' + have.toFixed(2) + '. Not changed automatically.</span> <button type="button" class="nb" id="prUse" data-price="' + want + '">Use $' + want + '</button>';
+    return;
+  }
+  P.value = want; P.dispatchEvent(new Event('input', { bubbles: true }));
+  const Q = document.querySelector('#pb [data-k="Quoted to customer $"]');
+  const ch = { 'Parts $': want }; if (Q && Q.value) ch['Quoted to customer $'] = Q.value;
+  if (m) m.textContent = 'Updating Parts $ to $' + want + '\u2026';
+  const t = r.Ticket;
+  gs.run.withSuccessHandler(row => { Object.assign(r, row || ch); if (cur && cur.Ticket === t && $('prAutoMsg')) $('prAutoMsg').textContent = '\u2713 Parts $ updated to $' + want + ' automatically.'; render(); })
+    .withFailureHandler(e => { if ($('prAutoMsg')) $('prAutoMsg').textContent = 'Couldn\u2019t update Parts $: ' + ((e && e.message) || 'error') + ' \u2014 tap Save changes.'; }).updateBooking(t, ch);
 }
 function prSet(id, share){
   const t = cur && cur.Ticket; if (!t) return;
   gs.run.withSuccessHandler(() => { toast('Saved'); expData = null; loadParts(t); }).withFailureHandler(e => toast((e && e.message) || 'Could not save')).setPartShare(id, share);
 }
+function prSumUpd(){
+  const ls = [...document.querySelectorAll('#prLines .prl')].map(l => ({ a: num(l.querySelector('[data-pl="amt"]').value), y: l.querySelector('[data-pl="ch"]').value === 'yes' }));
+  const tot = ls.reduce((s, x) => s + x.a, 0), ch = ls.filter(x => x.y && x.a > 0);
+  if ($('prSum')) $('prSum').textContent = tot > 0 ? 'Receipt total $' + tot.toFixed(2) + (ch.length ? ' \u00b7 customer pays $' + ch.reduce((s, x) => s + markupPrice(x.a), 0).toFixed(2) + ' for parts' : '') : '';
+}
+function prPicsDraw(){
+  const pv = $('prPrev'); if (!pv) return;
+  pv.innerHTML = prPics.map((u, i) => '<span style="position:relative;display:inline-block"><img src="' + u + '" alt="Receipt ' + (i + 1) + '" style="height:72px;border-radius:8px"><button type="button" data-prx="' + i + '" aria-label="Remove photo" style="position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;border:0;background:#c62127;color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer">\u00d7</button></span>').join('');
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#prLines')) prSumUpd(); });
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset && el.dataset.prs) {
@@ -1120,30 +1157,37 @@ document.addEventListener('change', e => {
   } else if (el.dataset && el.dataset.prp) {
     if (!(num(el.value) > 0)) return toast('Enter the amount for this customer');
     prSet(el.dataset.prp, num(el.value));
-  } else if (el.id === 'prCh') { $('prPartL').hidden = el.value !== 'part'; }
-  else if (el.id === 'prPic' && el.files[0]) {
-    shrink(el.files[0]).then(u => { prPic = u; $('prPrev').innerHTML = '<img src="' + u + '" alt="Receipt" style="max-width:120px;border-radius:8px"> <small style="color:var(--mute)">Receipt attached</small>'; }).catch(er => toast(er.message));
+  } else if (el.dataset && el.dataset.pl === 'ch') { prSumUpd(); }
+  else if (el.id === 'prPic' && el.files.length) {
+    const fs = [...el.files].slice(0, Math.max(0, 8 - prPics.length)); el.value = '';
+    if (!fs.length) return toast('Up to 8 photos per receipt');
+    Promise.all(fs.map(f => shrink(f))).then(us => { prPics = prPics.concat(us); prPicsDraw(); }).catch(er => toast(er.message));
   }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('#prSave, #prUse'); if (!b || !cur) return;
+  const x = e.target.closest && e.target.closest('[data-prx]');
+  if (x) { prPics.splice(Number(x.dataset.prx), 1); prPicsDraw(); return; }
+  const b = e.target.closest && e.target.closest('#prSave, #prUse, #prMore'); if (!b || !cur) return;
+  if (b.id === 'prMore') { $('prLines').insertAdjacentHTML('beforeend', prLineHtml()); const ls = document.querySelectorAll('#prLines .prl'); ls[ls.length - 1].querySelector('input').focus(); return; }
   if (b.id === 'prUse') {
     const P = document.querySelector('#pb [data-k="Parts $"]'); if (!P) return;
     P.value = b.dataset.price; P.dispatchEvent(new Event('input', { bubbles: true }));
-    toast('Parts $ set to $' + b.dataset.price + ' \u2014 tap Save'); P.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
+    toast('Parts $ set to $' + b.dataset.price + ' \u2014 tap Save changes'); P.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
   }
-  const amt = num($('prAmt').value), ch = $('prCh').value, t = cur.Ticket, r = cur;
-  if (!(amt > 0)) { toast('Enter what you paid'); $('prAmt').focus(); return; }
-  if (!prPic && !confirmNoPic()) return;
-  let share = ch === 'all' ? amt : ch === '0' ? 0 : num($('prPart').value);
-  if (ch === 'part' && !(share > 0 && share <= amt)) { toast('Enter the part for this customer (up to $' + amt.toFixed(2) + ')'); $('prPart').focus(); return; }
+  const lines = [...document.querySelectorAll('#prLines .prl')].map(l => ({ what: l.querySelector('[data-pl="what"]').value.trim(), amount: num(l.querySelector('[data-pl="amt"]').value), charge: l.querySelector('[data-pl="ch"]').value === 'yes' }))
+    .filter(l => l.amount > 0 || l.what);
+  if (!lines.length) { toast('Enter at least one part and its cost'); return; }
+  const badL = lines.find(l => !(l.amount > 0)); if (badL) { toast('Enter the cost for ' + (badL.what || 'each line')); return; }
+  if (!prPics.length && !confirmNoPic()) return;
+  const t = cur.Ticket, r = cur;
   b.disabled = true; b.textContent = 'Saving\u2026';
-  gs.run.withSuccessHandler(() => { prPic = ''; expData = null; toast('Receipt attached'); if (cur && cur.Ticket === t) { ['prAmt','prVen','prWhat','prPart'].forEach(i => { if ($(i)) $(i).value = ''; }); $('prPrev').innerHTML = ''; $('prAdd').open = false; b.disabled = false; b.textContent = 'Attach receipt'; loadParts(t); } })
-    .withFailureHandler(er => { b.disabled = false; b.textContent = 'Attach receipt'; toast((er && er.message) || 'Could not save'); })
-    .addExpense({ amount: amt, date: today, category: ch === '0' ? 'Shop supplies (solder, paste, liquid metal, cleaning)' : prCat(r), vendor: $('prVen').value, paidWith: 'Card', what: $('prWhat').value, ticket: t, receipt: prPic, share: share });
+  gs.run.withSuccessHandler(() => { prPics = []; expData = null; toast('Receipt saved'); b.disabled = false; b.textContent = 'Save receipt';
+      if (cur && cur.Ticket === t) { $('prVen').value = ''; $('prLines').innerHTML = prLineHtml(); prPicsDraw(); prSumUpd(); $('prAdd').open = false; loadParts(t); } })
+    .withFailureHandler(er => { b.disabled = false; b.textContent = 'Save receipt'; toast((er && er.message) || 'Could not save'); })
+    .addReceipt({ ticket: t, vendor: $('prVen').value, date: $('prDate').value || today, paidWith: 'Card', category: prCat(r), photos: prPics, lines: lines });
 });
 let prNoPicOk = 0;
-function confirmNoPic(){ if (Date.now() - prNoPicOk < 8000) return true; prNoPicOk = Date.now(); toast('No receipt photo \u2014 tap Attach again to save without one'); return false; }
+function confirmNoPic(){ if (Date.now() - prNoPicOk < 8000) return true; prNoPicOk = Date.now(); toast('No receipt photo \u2014 tap Save again to save without one'); return false; }
 function loadPhotos(t){
   const g = () => $('phg');
   gs.run.withSuccessHandler(list => {
